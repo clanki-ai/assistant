@@ -1,0 +1,76 @@
+
+=== 9d-gone-in-the-middle
+   0.44s    [36959] +0.44s starting {"node":"26.15.1","electron":null}
+   0.48s    [36959] +0.48s layer built {}
+   0.50s    [36959] +0.50s executed {"id":"m","run":"db6f9df0b6561959e453388fa1d9c0e3"}
+   0.50s    [36959] +0.50s actions done {}
+   0.51s    [36959] +0.51s workflow body {"id":"m"}
+   0.51s    [36959] +0.51s activity started {"id":"m","name":"first"}
+   0.51s    [36959] +0.51s activity ended {"id":"m","name":"first"}
+   0.52s    [36959] +0.52s activity started {"id":"m","name":"slow"}
+   0.82s  kill -9 36959
+   0.82s    [36959] exited SIGKILL
+   1.05s    [37009] +1.05s starting {"node":"26.15.1","electron":null}
+   1.07s    [37009] +1.07s layer built {}
+   1.08s       [09:37:37.421] WARN (#14): Could not find entity manager for address, retrying {
+   1.08s         module: 'effect/cluster/Sharding',
+   1.08s         fiber: 'Storage read loop',
+   1.08s         runner: RunnerAddress(localhost:34431),
+   1.08s         address: EntityAddress {
+   1.08s           shardId: { group: 'default', id: 118 },
+   1.08s           entityType: 'Workflow/Demo',
+   1.08s           entityId: 'db6f9df0b6561959e453388fa1d9c0e3',
+   1.08s           '~effect/cluster/EntityAddress': '~effect/cluster/EntityAddress'
+   1.08s         }
+   1.08s       }
+   2.07s       [09:37:38.418] WARN (#14): Could not find entity manager for address, retrying {
+   2.07s         module: 'effect/cluster/Sharding',
+   2.07s         fiber: 'Storage read loop',
+   2.07s         runner: RunnerAddress(localhost:34431),
+   2.07s         address: EntityAddress {
+   2.07s           shardId: { group: 'default', id: 118 },
+   2.07s           entityType: 'Workflow/Demo',
+   2.07s           entityId: 'db6f9df0b6561959e453388fa1d9c0e3',
+   2.07s           '~effect/cluster/EntityAddress': '~effect/cluster/EntityAddress'
+   2.07s         }
+   2.07s       }
+   3.08s       [09:37:39.421] WARN (#14): Could not find entity manager for address, retrying {
+   3.08s         module: 'effect/cluster/Sharding',
+   3.08s         fiber: 'Storage read loop',
+   3.08s         runner: RunnerAddress(localhost:34431),
+   3.08s         address: EntityAddress {
+   3.08s           shardId: { group: 'default', id: 118 },
+   3.08s           entityType: 'Workflow/Demo',
+   3.08s           entityId: 'db6f9df0b6561959e453388fa1d9c0e3',
+   3.08s           '~effect/cluster/EntityAddress': '~effect/cluster/EntityAddress'
+   3.08s         }
+   3.08s       }
+   9.07s    [37009] +9.07s   row {"type":"Workflow/Demo","tag":"run","processed":1,"claimed":1,"name":null,"reply":"{\"_tag\":\"Failure\",\"cause\":[{\"_tag\":\"Die\",\"defect\":{\"name\":\"Error\",\"message\":\"Entity type '"}
+   9.07s    [37009] +9.07s   row {"type":"Workflow/Demo","tag":"activity","processed":1,"claimed":1,"name":"first","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":{\"value\":1}}"}
+   9.07s    [37009] +9.07s   row {"type":"Workflow/Demo","tag":"activity","processed":1,"claimed":1,"name":"slow","reply":"{\"_tag\":\"Failure\",\"cause\":[{\"_tag\":\"Die\",\"defect\":{\"name\":\"Error\",\"message\":\"Entity type '"}
+   9.07s    [37009] +9.07s actions done {}
+   9.07s    [37009] +9.07s closing {}
+   9.08s    [37009] +9.08s closed {}
+   9.10s    [37009] exited 0
+   9.10s  stopping took 0.0 s
+   9.63s    [38632] +9.63s starting {"node":"26.15.1","electron":null}
+   9.65s    [38632] +9.65s layer built {}
+file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/SchemaTransformation.js:898
+  }) : new Error(input.message);
+       ^
+
+Error: Entity type 'Workflow/Demo' not registered
+    at decodeJsonError (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/SchemaTransformation.js:898:8)
+    at Object.decodeDefect [as transform] (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/SchemaTransformation.js:940:52)
+    at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/schema/interpreter.js:37:128
+    at Array.<anonymous> (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/schema/interpreter.js:11:53)
+    at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/schema/interpreter.js:154:68
+    at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/SchemaParser.js:824:158
+    at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/Schema.js:7083:76
+    at Object.parser (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/SchemaAST.js:435:16)
+    at onItem (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/SchemaAST.js:1349:44)
+    at runSequential (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:2467:22)
+
+Node.js v26.15.1
+  14.67s    [38632] exited 1
+  14.67s  stopping took 0.0 s

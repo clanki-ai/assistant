@@ -11,6 +11,7 @@
     "@clanki/contracts": "workspace:*",
     "@clanki/db": "workspace:*",
     "@clanki/ontology": "workspace:*",
+    "@effect/sql-libsql": "4.2.2",
     "drizzle-orm": "^0.45.2",
     "effect": "catalog:"
   },

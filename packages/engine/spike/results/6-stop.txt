@@ -1,0 +1,328 @@
+
+=== 6-stop
+   0.00s  --- default, the activity ends at once
+   0.39s    [24842] +0.39s starting {"node":"26.15.1","electron":null}
+   0.49s    [24842] +0.48s layer built {}
+   0.52s    [24842] +0.52s actions done {}
+   0.53s    [24842] +0.53s activity started {"id":"s","name":"before"}
+   0.53s    [24842] +0.53s activity ended {"id":"s","name":"before"}
+   0.54s    [24842] +0.54s activity started {"id":"s","name":"stubborn"}
+   1.04s    [24842] +1.04s closing {}
+   3.51s       [09:34:18.874] WARN (#15): No healthy runners available {
+   3.51s         module: 'effect/cluster/Sharding',
+   3.51s         fiber: 'RunnerStorage sync',
+   3.51s         runner: RunnerAddress(localhost:34431)
+   3.51s       }
+   6.54s       [09:34:21.893] WARN (#15): No healthy runners available {
+   6.54s         module: 'effect/cluster/Sharding',
+   6.54s         fiber: 'RunnerStorage sync',
+   6.54s         runner: RunnerAddress(localhost:34431)
+   6.54s       }
+   9.54s       [09:34:24.900] WARN (#15): No healthy runners available {
+   9.54s         module: 'effect/cluster/Sharding',
+   9.54s         fiber: 'RunnerStorage sync',
+   9.54s         runner: RunnerAddress(localhost:34431)
+   9.54s       }
+  12.54s       [09:34:27.904] WARN (#15): No healthy runners available {
+  12.54s         module: 'effect/cluster/Sharding',
+  12.54s         fiber: 'RunnerStorage sync',
+  12.54s         runner: RunnerAddress(localhost:34431)
+  12.54s       }
+  15.55s       [09:34:30.907] WARN (#15): No healthy runners available {
+  15.55s         module: 'effect/cluster/Sharding',
+  15.55s         fiber: 'RunnerStorage sync',
+  15.55s         runner: RunnerAddress(localhost:34431)
+  15.55s       }
+  16.04s    [24842] +16.04s activity interrupted {"id":"s","name":"stubborn"}
+  16.04s    [24842] +16.04s closed {}
+  16.05s    [24842] exited 0
+  16.05s  stopping took 15.0 s
+  16.28s    [25703] +16.28s starting {"node":"26.15.1","electron":null}
+  16.30s    [25703] +16.30s layer built {}
+  16.30s    [25703] +16.30s   row {"type":"Workflow/Stubborn","tag":"run","processed":0,"claimed":1,"name":null,"reply":null}
+  16.30s    [25703] +16.30s   row {"type":"Workflow/Stubborn","tag":"activity","processed":1,"claimed":1,"name":"before","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":null}}}"}
+  16.30s    [25703] +16.30s   row {"type":"Workflow/Stubborn","tag":"activity","processed":0,"claimed":1,"name":"stubborn","reply":null}
+  16.30s    [25703] +16.30s actions done {}
+  16.33s    [25703] +16.33s activity started {"id":"s","name":"stubborn"}
+  16.33s  kill -9 25703
+  16.34s    [25703] exited SIGKILL
+  16.34s  --- default, the activity ends after 3 s
+  16.57s    [25710] +16.57s starting {"node":"26.15.1","electron":null}
+  16.59s    [25710] +16.59s layer built {}
+  16.60s    [25710] +16.60s actions done {}
+  16.62s    [25710] +16.62s activity started {"id":"s","name":"before"}
+  16.62s    [25710] +16.62s activity ended {"id":"s","name":"before"}
+  16.63s    [25710] +16.63s activity started {"id":"s","name":"stubborn"}
+  17.13s    [25710] +17.13s closing {}
+  19.62s       [09:34:34.983] WARN (#15): No healthy runners available {
+  19.62s         module: 'effect/cluster/Sharding',
+  19.62s         fiber: 'RunnerStorage sync',
+  19.62s         runner: RunnerAddress(localhost:34431)
+  19.62s       }
+  22.64s       [09:34:37.997] WARN (#15): No healthy runners available {
+  22.64s         module: 'effect/cluster/Sharding',
+  22.64s         fiber: 'RunnerStorage sync',
+  22.64s         runner: RunnerAddress(localhost:34431)
+  22.64s       }
+  25.65s       [09:34:41.008] WARN (#15): No healthy runners available {
+  25.65s         module: 'effect/cluster/Sharding',
+  25.65s         fiber: 'RunnerStorage sync',
+  25.65s         runner: RunnerAddress(localhost:34431)
+  25.65s       }
+  28.65s       [09:34:44.012] WARN (#15): No healthy runners available {
+  28.65s         module: 'effect/cluster/Sharding',
+  28.65s         fiber: 'RunnerStorage sync',
+  28.65s         runner: RunnerAddress(localhost:34431)
+  28.65s       }
+  31.66s       [09:34:47.017] WARN (#15): No healthy runners available {
+  31.66s         module: 'effect/cluster/Sharding',
+  31.66s         fiber: 'RunnerStorage sync',
+  31.66s         runner: RunnerAddress(localhost:34431)
+  31.66s       }
+  34.66s       [09:34:50.021] WARN (#15): No healthy runners available {
+  34.66s         module: 'effect/cluster/Sharding',
+  34.66s         fiber: 'RunnerStorage sync',
+  34.66s         runner: RunnerAddress(localhost:34431)
+  34.66s       }
+  35.14s    [25710] +35.14s activity interrupted {"id":"s","name":"stubborn"}
+  35.15s    [25710] +35.15s closed {}
+  35.15s    [25710] exited 0
+  35.15s  stopping took 18.0 s
+  35.52s    [26054] +35.52s starting {"node":"26.15.1","electron":null}
+  35.54s    [26054] +35.54s layer built {}
+  35.54s    [26054] +35.54s   row {"type":"Workflow/Stubborn","tag":"run","processed":0,"claimed":1,"name":null,"reply":null}
+  35.54s    [26054] +35.54s   row {"type":"Workflow/Stubborn","tag":"activity","processed":1,"claimed":1,"name":"before","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":null}}}"}
+  35.54s    [26054] +35.54s   row {"type":"Workflow/Stubborn","tag":"activity","processed":0,"claimed":1,"name":"stubborn","reply":null}
+  35.54s    [26054] +35.54s actions done {}
+  35.57s    [26054] +35.57s activity started {"id":"s","name":"stubborn"}
+  35.57s  kill -9 26054
+  35.58s    [26054] exited SIGKILL
+  35.58s  --- default, the activity ends never
+  36.09s    [26056] +36.08s starting {"node":"26.15.1","electron":null}
+  36.14s    [26056] +36.13s layer built {}
+  36.22s    [26056] +36.21s actions done {}
+  36.24s    [26056] +36.24s activity started {"id":"s","name":"before"}
+  36.24s    [26056] +36.24s activity ended {"id":"s","name":"before"}
+  36.25s    [26056] +36.25s activity started {"id":"s","name":"stubborn"}
+  36.76s    [26056] +36.76s closing {}
+  39.26s       [09:34:54.612] WARN (#15): No healthy runners available {
+  39.26s         module: 'effect/cluster/Sharding',
+  39.26s         fiber: 'RunnerStorage sync',
+  39.26s         runner: RunnerAddress(localhost:34431)
+  39.26s       }
+  42.29s       [09:34:57.641] WARN (#15): No healthy runners available {
+  42.30s         module: 'effect/cluster/Sharding',
+  42.30s         fiber: 'RunnerStorage sync',
+  42.30s         runner: RunnerAddress(localhost:34431)
+  42.30s       }
+  45.29s       [09:35:00.645] WARN (#15): No healthy runners available {
+  45.29s         module: 'effect/cluster/Sharding',
+  45.29s         fiber: 'RunnerStorage sync',
+  45.29s         runner: RunnerAddress(localhost:34431)
+  45.29s       }
+  48.29s       [09:35:03.648] WARN (#15): No healthy runners available {
+  48.29s         module: 'effect/cluster/Sharding',
+  48.29s         fiber: 'RunnerStorage sync',
+  48.29s         runner: RunnerAddress(localhost:34431)
+  48.29s       }
+  51.29s       [09:35:06.650] WARN (#15): No healthy runners available {
+  51.29s         module: 'effect/cluster/Sharding',
+  51.29s         fiber: 'RunnerStorage sync',
+  51.29s         runner: RunnerAddress(localhost:34431)
+  51.29s       }
+  54.29s       [09:35:09.653] WARN (#15): No healthy runners available {
+  54.30s         module: 'effect/cluster/Sharding',
+  54.30s         fiber: 'RunnerStorage sync',
+  54.30s         runner: RunnerAddress(localhost:34431)
+  54.30s       }
+  57.30s       [09:35:12.658] WARN (#15): No healthy runners available {
+  57.30s         module: 'effect/cluster/Sharding',
+  57.30s         fiber: 'RunnerStorage sync',
+  57.30s         runner: RunnerAddress(localhost:34431)
+  57.30s       }
+  60.30s       [09:35:15.662] WARN (#15): No healthy runners available {
+  60.30s         module: 'effect/cluster/Sharding',
+  60.30s         fiber: 'RunnerStorage sync',
+  60.30s         runner: RunnerAddress(localhost:34431)
+  60.30s       }
+  63.30s       [09:35:18.665] WARN (#15): No healthy runners available {
+  63.30s         module: 'effect/cluster/Sharding',
+  63.30s         fiber: 'RunnerStorage sync',
+  63.30s         runner: RunnerAddress(localhost:34431)
+  63.30s       }
+  66.31s       [09:35:21.667] WARN (#15): No healthy runners available {
+  66.31s         module: 'effect/cluster/Sharding',
+  66.31s         fiber: 'RunnerStorage sync',
+  66.31s         runner: RunnerAddress(localhost:34431)
+  66.31s       }
+  69.31s       [09:35:24.671] WARN (#15): No healthy runners available {
+  69.31s         module: 'effect/cluster/Sharding',
+  69.31s         fiber: 'RunnerStorage sync',
+  69.31s         runner: RunnerAddress(localhost:34431)
+  69.31s       }
+  72.31s       [09:35:27.674] WARN (#15): No healthy runners available {
+  72.31s         module: 'effect/cluster/Sharding',
+  72.31s         fiber: 'RunnerStorage sync',
+  72.31s         runner: RunnerAddress(localhost:34431)
+  72.31s       }
+  75.32s       [09:35:30.676] WARN (#15): No healthy runners available {
+  75.32s         module: 'effect/cluster/Sharding',
+  75.32s         fiber: 'RunnerStorage sync',
+  75.32s         runner: RunnerAddress(localhost:34431)
+  75.32s       }
+  76.25s    [26056] +76.25s activity interrupted {"id":"s","name":"stubborn"}
+  76.25s    [26056] +76.25s closed {}
+  76.26s    [26056] exited 0
+  76.26s  stopping took 39.5 s
+  76.56s    [27880] +76.55s starting {"node":"26.15.1","electron":null}
+  76.58s    [27880] +76.58s layer built {}
+  76.58s    [27880] +76.58s   row {"type":"Workflow/Stubborn","tag":"run","processed":0,"claimed":1,"name":null,"reply":null}
+  76.58s    [27880] +76.58s   row {"type":"Workflow/Stubborn","tag":"activity","processed":1,"claimed":1,"name":"before","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":null}}}"}
+  76.58s    [27880] +76.58s   row {"type":"Workflow/Stubborn","tag":"activity","processed":0,"claimed":1,"name":"stubborn","reply":null}
+  76.58s    [27880] +76.58s actions done {}
+  76.61s    [27880] +76.61s activity started {"id":"s","name":"stubborn"}
+  76.61s  kill -9 27880
+  76.62s    [27880] exited SIGKILL
+  76.62s  --- chosen, the activity ends at once
+  76.88s    [27883] +76.88s starting {"node":"26.15.1","electron":null}
+  76.91s    [27883] +76.91s layer built {}
+  76.91s    [27883] +76.91s actions done {}
+  76.94s    [27883] +76.94s activity started {"id":"s","name":"before"}
+  76.94s    [27883] +76.94s activity ended {"id":"s","name":"before"}
+  76.94s    [27883] +76.94s activity started {"id":"s","name":"stubborn"}
+  77.45s    [27883] +77.45s closing {}
+  79.95s       [09:35:35.305] WARN (#15): No healthy runners available {
+  79.95s         module: 'effect/cluster/Sharding',
+  79.95s         fiber: 'RunnerStorage sync',
+  79.95s         runner: RunnerAddress(localhost:34431)
+  79.95s       }
+  81.45s    [27883] +81.45s activity interrupted {"id":"s","name":"stubborn"}
+  81.46s    [27883] +81.46s closed {}
+  81.46s    [27883] exited 0
+  81.46s  stopping took 4.0 s
+  81.73s    [27964] +81.73s starting {"node":"26.15.1","electron":null}
+  81.75s    [27964] +81.75s layer built {}
+  81.75s    [27964] +81.75s   row {"type":"Workflow/Stubborn","tag":"run","processed":0,"claimed":1,"name":null,"reply":null}
+  81.75s    [27964] +81.75s   row {"type":"Workflow/Stubborn","tag":"activity","processed":1,"claimed":1,"name":"before","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":null}}}"}
+  81.75s    [27964] +81.75s   row {"type":"Workflow/Stubborn","tag":"activity","processed":0,"claimed":1,"name":"stubborn","reply":null}
+  81.75s    [27964] +81.75s actions done {}
+  81.78s    [27964] +81.78s activity started {"id":"s","name":"stubborn"}
+  81.78s  kill -9 27964
+  81.78s    [27964] exited SIGKILL
+  81.78s  --- chosen, the activity ends after 3 s
+  82.06s    [27976] +82.06s starting {"node":"26.15.1","electron":null}
+  82.09s    [27976] +82.09s layer built {}
+  82.10s    [27976] +82.10s actions done {}
+  82.11s    [27976] +82.11s activity started {"id":"s","name":"before"}
+  82.11s    [27976] +82.11s activity ended {"id":"s","name":"before"}
+  82.12s    [27976] +82.12s activity started {"id":"s","name":"stubborn"}
+  82.62s    [27976] +82.62s closing {}
+  85.11s       [09:35:40.468] WARN (#15): No healthy runners available {
+  85.11s         module: 'effect/cluster/Sharding',
+  85.11s         fiber: 'RunnerStorage sync',
+  85.11s         runner: RunnerAddress(localhost:34431)
+  85.11s       }
+  88.11s       [09:35:43.473] WARN (#15): No healthy runners available {
+  88.11s         module: 'effect/cluster/Sharding',
+  88.11s         fiber: 'RunnerStorage sync',
+  88.11s         runner: RunnerAddress(localhost:34431)
+  88.11s       }
+  89.63s    [27976] +89.63s activity interrupted {"id":"s","name":"stubborn"}
+  89.63s    [27976] +89.63s closed {}
+  89.64s    [27976] exited 0
+  89.64s  stopping took 7.0 s
+  89.96s    [28456] +89.96s starting {"node":"26.15.1","electron":null}
+  89.98s    [28456] +89.98s layer built {}
+  89.98s    [28456] +89.98s   row {"type":"Workflow/Stubborn","tag":"run","processed":0,"claimed":1,"name":null,"reply":null}
+  89.98s    [28456] +89.98s   row {"type":"Workflow/Stubborn","tag":"activity","processed":1,"claimed":1,"name":"before","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":null}}}"}
+  89.98s    [28456] +89.98s   row {"type":"Workflow/Stubborn","tag":"activity","processed":0,"claimed":1,"name":"stubborn","reply":null}
+  89.98s    [28456] +89.98s actions done {}
+  90.01s    [28456] +90.01s activity started {"id":"s","name":"stubborn"}
+  90.01s  kill -9 28456
+  90.02s    [28456] exited SIGKILL
+  90.02s  --- chosen, the activity ends never
+  90.25s    [28471] +90.25s starting {"node":"26.15.1","electron":null}
+  90.28s    [28471] +90.28s layer built {}
+  90.28s    [28471] +90.28s actions done {}
+  90.30s    [28471] +90.30s activity started {"id":"s","name":"before"}
+  90.30s    [28471] +90.30s activity ended {"id":"s","name":"before"}
+  90.30s    [28471] +90.30s activity started {"id":"s","name":"stubborn"}
+  90.80s    [28471] +90.80s closing {}
+  93.30s       [09:35:48.658] WARN (#15): No healthy runners available {
+  93.30s         module: 'effect/cluster/Sharding',
+  93.30s         fiber: 'RunnerStorage sync',
+  93.30s         runner: RunnerAddress(localhost:34431)
+  93.30s       }
+  96.30s       [09:35:51.661] WARN (#15): No healthy runners available {
+  96.30s         module: 'effect/cluster/Sharding',
+  96.30s         fiber: 'RunnerStorage sync',
+  96.30s         runner: RunnerAddress(localhost:34431)
+  96.30s       }
+  99.30s       [09:35:54.663] WARN (#15): No healthy runners available {
+  99.30s         module: 'effect/cluster/Sharding',
+  99.30s         fiber: 'RunnerStorage sync',
+  99.30s         runner: RunnerAddress(localhost:34431)
+  99.30s       }
+ 102.30s       [09:35:57.665] WARN (#15): No healthy runners available {
+ 102.30s         module: 'effect/cluster/Sharding',
+ 102.30s         fiber: 'RunnerStorage sync',
+ 102.30s         runner: RunnerAddress(localhost:34431)
+ 102.30s       }
+ 105.31s       [09:36:00.666] WARN (#15): No healthy runners available {
+ 105.31s         module: 'effect/cluster/Sharding',
+ 105.31s         fiber: 'RunnerStorage sync',
+ 105.31s         runner: RunnerAddress(localhost:34431)
+ 105.31s       }
+ 108.31s       [09:36:03.673] WARN (#15): No healthy runners available {
+ 108.31s         module: 'effect/cluster/Sharding',
+ 108.31s         fiber: 'RunnerStorage sync',
+ 108.31s         runner: RunnerAddress(localhost:34431)
+ 108.31s       }
+ 111.31s       [09:36:06.675] WARN (#15): No healthy runners available {
+ 111.31s         module: 'effect/cluster/Sharding',
+ 111.31s         fiber: 'RunnerStorage sync',
+ 111.31s         runner: RunnerAddress(localhost:34431)
+ 111.31s       }
+ 114.31s       [09:36:09.676] WARN (#15): No healthy runners available {
+ 114.31s         module: 'effect/cluster/Sharding',
+ 114.31s         fiber: 'RunnerStorage sync',
+ 114.31s         runner: RunnerAddress(localhost:34431)
+ 114.31s       }
+ 117.32s       [09:36:12.679] WARN (#15): No healthy runners available {
+ 117.32s         module: 'effect/cluster/Sharding',
+ 117.32s         fiber: 'RunnerStorage sync',
+ 117.32s         runner: RunnerAddress(localhost:34431)
+ 117.32s       }
+ 120.32s       [09:36:15.682] WARN (#15): No healthy runners available {
+ 120.32s         module: 'effect/cluster/Sharding',
+ 120.32s         fiber: 'RunnerStorage sync',
+ 120.32s         runner: RunnerAddress(localhost:34431)
+ 120.32s       }
+ 123.33s       [09:36:18.686] WARN (#15): No healthy runners available {
+ 123.33s         module: 'effect/cluster/Sharding',
+ 123.33s         fiber: 'RunnerStorage sync',
+ 123.33s         runner: RunnerAddress(localhost:34431)
+ 123.33s       }
+ 126.33s       [09:36:21.689] WARN (#15): No healthy runners available {
+ 126.33s         module: 'effect/cluster/Sharding',
+ 126.33s         fiber: 'RunnerStorage sync',
+ 126.33s         runner: RunnerAddress(localhost:34431)
+ 126.33s       }
+ 129.33s       [09:36:24.693] WARN (#15): No healthy runners available {
+ 129.33s         module: 'effect/cluster/Sharding',
+ 129.33s         fiber: 'RunnerStorage sync',
+ 129.33s         runner: RunnerAddress(localhost:34431)
+ 129.33s       }
+ 130.30s    [28471] +130.30s activity interrupted {"id":"s","name":"stubborn"}
+ 130.31s    [28471] +130.31s closed {}
+ 130.31s    [28471] exited 0
+ 130.31s  stopping took 39.5 s
+ 130.53s    [30081] +130.53s starting {"node":"26.15.1","electron":null}
+ 130.55s    [30081] +130.55s layer built {}
+ 130.55s    [30081] +130.55s   row {"type":"Workflow/Stubborn","tag":"run","processed":0,"claimed":1,"name":null,"reply":null}
+ 130.55s    [30081] +130.55s   row {"type":"Workflow/Stubborn","tag":"activity","processed":1,"claimed":1,"name":"before","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":null}}}"}
+ 130.55s    [30081] +130.55s   row {"type":"Workflow/Stubborn","tag":"activity","processed":0,"claimed":1,"name":"stubborn","reply":null}
+ 130.55s    [30081] +130.55s actions done {}
+ 130.57s    [30081] +130.57s activity started {"id":"s","name":"stubborn"}
+ 130.57s  kill -9 30081
+ 130.57s    [30081] exited SIGKILL

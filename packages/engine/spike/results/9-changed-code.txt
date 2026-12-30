@@ -1,0 +1,86 @@
+
+=== 9-changed-code
+   0.00s  --- renamed
+   0.39s    [24836] +0.37s starting {"node":"26.15.1","electron":null}
+   0.49s    [24836] +0.48s layer built {}
+   0.51s    [24836] +0.51s executed {"id":"p","run":"aff81a24578456ddd055a04cdfb19e34"}
+   0.51s    [24836] +0.51s actions done {}
+   0.52s    [24836] +0.52s workflow body {"id":"p"}
+   0.53s    [24836] +0.52s activity started {"id":"p","name":"first"}
+   0.53s    [24836] +0.52s activity ended {"id":"p","name":"first"}
+   1.53s    [24836] +1.53s closing {}
+   1.54s    [24836] +1.54s closed {}
+   1.54s    [24836] exited 0
+   1.54s  stopping took 0.0 s
+   1.76s    [25341] +1.76s starting {"node":"26.15.1","electron":null}
+   1.78s    [25341] +1.78s layer built {}
+   1.79s    [25341] +1.79s approved {"id":"p"}
+   1.80s    [25341] +1.80s workflow body {"id":"p"}
+   1.80s    [25341] +1.80s activity started {"id":"p","name":"first-renamed"}
+   1.80s    [25341] +1.80s activity ended {"id":"p","name":"first-renamed"}
+   1.81s    [25341] +1.81s activity started {"id":"p","name":"last"}
+   1.81s    [25341] +1.81s activity ended {"id":"p","name":"last"}
+   1.81s    [25341] +1.81s workflow ended {"id":"p","result":"{\"value\":1} yes"}
+   5.80s    [25341] +5.79s polled {"id":"p","result":"success {\"value\":1} yes"}
+   5.80s    [25341] +5.79s actions done {}
+   5.81s    [25341] +5.80s closing {}
+   5.82s    [25341] +5.82s closed {}
+   6.02s    [25341] exited 0
+   6.02s  stopping took 0.2 s
+   6.02s  --- wider-result
+   7.02s    [25493] +7.01s starting {"node":"26.15.1","electron":null}
+   7.04s    [25493] +7.04s layer built {}
+   7.06s    [25493] +7.06s executed {"id":"p","run":"aff81a24578456ddd055a04cdfb19e34"}
+   7.06s    [25493] +7.06s actions done {}
+   7.07s    [25493] +7.06s workflow body {"id":"p"}
+   7.07s    [25493] +7.07s activity started {"id":"p","name":"first"}
+   7.07s    [25493] +7.07s activity ended {"id":"p","name":"first"}
+   8.07s    [25493] +8.07s closing {}
+   8.08s    [25493] +8.08s closed {}
+   8.15s    [25493] exited 0
+   8.15s  stopping took 0.1 s
+   8.67s    [25539] +8.67s starting {"node":"26.15.1","electron":null}
+   8.70s    [25539] +8.70s layer built {}
+   8.71s    [25539] +8.71s approved {"id":"p"}
+   8.74s    [25539] +8.74s workflow body {"id":"p"}
+   8.75s    [25539] +8.75s activity started {"id":"p","name":"last"}
+   8.75s    [25539] +8.75s activity ended {"id":"p","name":"last"}
+   8.75s    [25539] +8.75s workflow ended {"id":"p","result":"{\"value\":1} yes"}
+  12.72s    [25539] +12.72s polled {"id":"p","result":"success {\"value\":1} yes"}
+  12.72s    [25539] +12.72s actions done {}
+  12.72s    [25539] +12.72s closing {}
+  12.73s    [25539] +12.73s closed {}
+  12.74s    [25539] exited 0
+  12.75s  stopping took 0.0 s
+  12.75s  --- other-result
+  13.02s    [25651] +13.02s starting {"node":"26.15.1","electron":null}
+  13.04s    [25651] +13.04s layer built {}
+  13.05s    [25651] +13.05s executed {"id":"p","run":"aff81a24578456ddd055a04cdfb19e34"}
+  13.05s    [25651] +13.05s actions done {}
+  13.06s    [25651] +13.06s workflow body {"id":"p"}
+  13.06s    [25651] +13.06s activity started {"id":"p","name":"first"}
+  13.06s    [25651] +13.06s activity ended {"id":"p","name":"first"}
+  14.07s    [25651] +14.07s closing {}
+  14.08s    [25651] +14.08s closed {}
+  14.08s    [25651] exited 0
+  14.08s  stopping took 0.0 s
+  14.31s    [25673] +14.31s starting {"node":"26.15.1","electron":null}
+  14.33s    [25673] +14.33s layer built {}
+  14.34s    [25673] +14.34s approved {"id":"p"}
+  14.36s    [25673] +14.36s workflow body {"id":"p"}
+  14.36s    [25673] +14.36s workflow cause {"id":"p","cause":"Cause([Die(SchemaError(Missing key\n  at [\"value\"][\"added\"]))])"}
+  18.34s    [25673] +18.34s polled {"id":"p","result":"failure Cause([Die(SchemaError: Missing key\n  at [\"value\"][\"added\"])])"}
+  18.34s    [25673] +18.34s actions done {}
+  18.34s    [25673] +18.34s closing {}
+  18.35s    [25673] +18.35s closed {}
+  18.36s    [25673] exited 0
+  18.36s  stopping took 0.0 s
+  18.36s  --- and with the old code put back
+  18.58s    [25725] +18.58s starting {"node":"26.15.1","electron":null}
+  18.60s    [25725] +18.60s layer built {}
+  21.61s    [25725] +21.61s polled {"id":"p","result":"failure Cause([Die(SchemaError: Missing key\n  at [\"value\"][\"added\"])])"}
+  21.61s    [25725] +21.61s actions done {}
+  21.61s    [25725] +21.61s closing {}
+  21.62s    [25725] +21.62s closed {}
+  21.63s    [25725] exited 0
+  21.63s  stopping took 0.0 s

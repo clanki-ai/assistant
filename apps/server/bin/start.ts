@@ -22,3 +22,9 @@ if (!existsSync(join(build, "index.html"))) {
 }
 
 await listen({ loadApp: () => Promise.resolve(app), createSite: () => createBuiltSite(build) });
+
+// Only for the spike of Effect workflows, never merged.
+if (process.env.CLANKI_WORKFLOW_SPIKE) {
+  const { runSpikeInServer } = await import("../../../packages/engine/spike/in-server.ts");
+  runSpikeInServer(process.env.CLANKI_WORKFLOW_SPIKE).catch(console.error);
+}

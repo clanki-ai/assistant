@@ -1,0 +1,22 @@
+{"at":1798620041392,"event":"starting","node":"26.15.1","electron":null}
+{"at":1798620041410,"event":"layer built"}
+{"at":1798620041417,"event":"approved","id":"old"}
+{"at":1798620041427,"event":"workflow body","id":"cut"}
+{"at":1798620041460,"event":"workflow body","id":"old"}
+{"at":1798620041461,"event":"activity started","id":"cut","name":"slow"}
+{"at":1798620041462,"event":"sleeping","id":"old","due":1798620044462}
+{"at":1798620041464,"event":"awake","id":"old"}
+{"at":1798620041466,"event":"activity started","id":"old","name":"last"}
+{"at":1798620041466,"event":"activity ended","id":"old","name":"last"}
+{"at":1798620041467,"event":"workflow ended","id":"old","result":"{\"value\":1} yes"}
+{"at":1798620043421,"event":"polled","id":"old","result":"success {\"value\":1} yes"}
+{"at":1798620043422,"event":"  row","type":"Workflow/Demo","tag":"run","processed":1,"claimed":1,"name":null,"reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":\"{\\\"value\\\":"}
+{"at":1798620043422,"event":"  row","type":"Workflow/Demo","tag":"activity","processed":1,"claimed":1,"name":"first","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":{\"value\":1}}"}
+{"at":1798620043422,"event":"  row","type":"Workflow/Demo","tag":"run","processed":0,"claimed":1,"name":null,"reply":null}
+{"at":1798620043422,"event":"  row","type":"Workflow/-/DurableClock","tag":"run","processed":1,"claimed":1,"name":"pause","reply":"{\"_tag\":\"Success\",\"value\":null}"}
+{"at":1798620043422,"event":"  row","type":"Workflow/Demo","tag":"activity","processed":1,"claimed":1,"name":"first","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":{\"value\":1}}"}
+{"at":1798620043422,"event":"  row","type":"Workflow/Demo","tag":"activity","processed":0,"claimed":1,"name":"slow","reply":null}
+{"at":1798620043422,"event":"  row","type":"Workflow/Demo","tag":"deferred","processed":1,"claimed":1,"name":"approval","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Success\",\"value\":\"yes\"}}"}
+{"at":1798620043422,"event":"  row","type":"Workflow/Demo","tag":"deferred","processed":1,"claimed":1,"name":"DurableClock/pause","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Success\",\"value\":null}}"}
+{"at":1798620043422,"event":"  row","type":"Workflow/Demo","tag":"activity","processed":1,"claimed":1,"name":"last","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":null}}}"}
+{"at":1798620043422,"event":"actions done"}

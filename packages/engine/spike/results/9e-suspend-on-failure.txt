@@ -1,0 +1,38 @@
+
+=== 9e-suspend-on-failure
+   0.45s    [36957] +0.44s starting {"node":"26.15.1","electron":null}
+   0.47s    [36957] +0.47s layer built {}
+   0.48s    [36957] +0.48s executed {"id":"p","run":"aff81a24578456ddd055a04cdfb19e34"}
+   0.48s    [36957] +0.48s actions done {}
+   0.51s    [36957] +0.51s workflow body {"id":"p"}
+   0.51s    [36957] +0.51s activity started {"id":"p","name":"first"}
+   0.51s    [36957] +0.51s activity ended {"id":"p","name":"first"}
+   1.01s    [36957] +1.01s closing {}
+   1.02s    [36957] +1.02s closed {}
+   1.03s    [36957] exited 0
+   1.03s  stopping took 0.0 s
+   1.26s    [37019] +1.26s starting {"node":"26.15.1","electron":null}
+   1.28s    [37019] +1.28s layer built {}
+   1.28s    [37019] +1.28s approved {"id":"p"}
+   1.30s    [37019] +1.30s workflow body {"id":"p"}
+   1.30s    [37019] +1.30s workflow cause {"id":"p","cause":"Cause([Die(SchemaError(Missing key\n  at [\"value\"][\"added\"]))])"}
+   3.29s    [37019] +3.29s polled {"id":"p","result":"suspended"}
+   3.29s    [37019] +3.29s actions done {}
+   3.29s    [37019] +3.29s closing {}
+   3.30s    [37019] +3.30s closed {}
+   3.30s    [37019] exited 0
+   3.30s  stopping took 0.0 s
+   3.30s  --- the old code again, and then `resume`
+   3.53s    [37710] +3.53s starting {"node":"26.15.1","electron":null}
+   3.55s    [37710] +3.55s layer built {}
+   5.55s    [37710] +5.55s resumed {"id":"p"}
+   5.56s    [37710] +5.56s workflow body {"id":"p"}
+   5.57s    [37710] +5.57s activity started {"id":"p","name":"last"}
+   5.57s    [37710] +5.57s activity ended {"id":"p","name":"last"}
+   5.57s    [37710] +5.57s workflow ended {"id":"p","result":"{\"value\":1} yes"}
+   7.56s    [37710] +7.56s polled {"id":"p","result":"success {\"value\":1} yes"}
+   7.56s    [37710] +7.56s actions done {}
+   7.56s    [37710] +7.56s closing {}
+   7.57s    [37710] +7.57s closed {}
+   7.58s    [37710] exited 0
+   7.58s  stopping took 0.0 s

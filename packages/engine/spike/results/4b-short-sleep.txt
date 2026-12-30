@@ -1,0 +1,22 @@
+
+=== 4b-short-sleep
+   0.48s    [24831] +0.48s starting {"node":"26.15.1","electron":null}
+   0.52s    [24831] +0.52s layer built {}
+   0.54s    [24831] +0.54s executed {"id":"short","run":"dbec27822beff45ba73b7d620caa5991"}
+   0.54s    [24831] +0.54s actions done {}
+   0.55s    [24831] +0.54s workflow body {"id":"short"}
+   0.56s    [24831] +0.55s activity started {"id":"short","name":"first"}
+   0.56s    [24831] +0.55s activity ended {"id":"short","name":"first"}
+   0.56s    [24831] +0.56s sleeping {"id":"short","due":1798619670878}
+  10.56s  kill -9 24831
+  10.58s    [24831] exited SIGKILL
+  10.97s    [25592] +10.97s starting {"node":"26.15.1","electron":null}
+  11.01s    [25592] +11.01s layer built {}
+  11.01s    [25592] +11.01s actions done {}
+  11.03s    [25592] +11.03s workflow body {"id":"short"}
+  11.04s    [25592] +11.04s sleeping {"id":"short","due":1798619681358}
+  26.05s    [25592] +26.05s awake {"id":"short"}
+  26.05s    [25592] +26.05s closing {}
+  26.06s    [25592] +26.06s closed {}
+  26.07s    [25592] exited 0
+  26.07s  stopping took 0.0 s

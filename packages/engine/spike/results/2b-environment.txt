@@ -1,0 +1,75 @@
+
+=== 2b-environment
+   0.00s  --- chosen, and the environment names another PORT at the second start
+   0.45s    [36961] +0.44s starting {"node":"26.15.1","electron":null}
+   0.47s    [36961] +0.47s layer built {}
+   0.49s    [36961] +0.49s executed {"id":"a","run":"38de9c224cee19915fca4c54827a68e0"}
+   0.49s    [36961] +0.49s actions done {}
+   0.50s    [36961] +0.50s workflow body {"id":"a"}
+   0.51s    [36961] +0.51s activity started {"id":"a","name":"first"}
+   0.51s    [36961] +0.51s activity ended {"id":"a","name":"first"}
+   0.52s    [36961] +0.52s activity started {"id":"a","name":"slow"}
+   1.52s  kill -9 36961
+   1.52s    [36961] exited SIGKILL
+   1.74s    [37045] +1.74s starting {"node":"26.15.1","electron":null}
+   1.76s    [37045] +1.76s layer built {}
+   1.76s    [37045] +1.76s actions done {}
+   1.77s    [37045] +1.77s workflow body {"id":"a"}
+   1.78s    [37045] +1.78s activity started {"id":"a","name":"slow"}
+   1.78s  → "slow" ran again 0.259 s after the new process was started
+   5.78s    [37045] +5.78s activity ended {"id":"a","name":"slow"}
+   5.79s    [37045] +5.79s activity started {"id":"a","name":"last"}
+   5.79s    [37045] +5.79s activity ended {"id":"a","name":"last"}
+   5.79s    [37045] +5.79s workflow ended {"id":"a","result":"{\"value\":1} none"}
+   5.79s    [37045] +5.79s closing {}
+   5.80s    [37045] +5.80s closed {}
+   5.81s    [37045] exited 0
+   5.81s  stopping took 0.0 s
+   5.81s  --- PORT is not a number
+   6.06s    [38583] +6.05s starting {"node":"26.15.1","electron":null}
+
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+ConfigError {
+  _tag: 'ConfigError',
+  name: 'ConfigError',
+  cause: [SchemaError: Expected a string representing a finite number
+    at ["port"]] {
+    _tag: 'SchemaError',
+    issue: Pointer {
+      '~effect/SchemaIssue/Issue': '~effect/SchemaIssue/Issue',
+      _tag: 'Pointer',
+      path: [ 'port' ],
+      issue: Encoding {
+        '~effect/SchemaIssue/Issue': '~effect/SchemaIssue/Issue',
+        _tag: 'Encoding',
+        ast: Number {
+          '~effect/Schema': '~effect/Schema',
+          annotations: undefined,
+          checks: [ [Filter] ],
+          encoding: [ [Link] ],
+          context: undefined,
+          _tag: 'Number'
+        },
+        issue: Composite {
+          '~effect/SchemaIssue/Issue': '~effect/SchemaIssue/Issue',
+          _tag: 'Composite',
+          ast: String {
+            '~effect/Schema': '~effect/Schema',
+            annotations: undefined,
+            checks: [Array],
+            encoding: [Array],
+            context: undefined,
+            _tag: 'String'
+          },
+          issues: [ [Filter] ]
+        }
+      }
+    },
+    '~effect/Schema/SchemaError': '~effect/Schema/SchemaError'
+  }
+}
+
+Node.js v26.15.1
+   6.07s    [38583] exited 1

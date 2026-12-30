@@ -1,0 +1,134 @@
+
+=== 4-pause
+   0.00s  --- default: due while it runs, due after a restart, and due while it was off
+   0.40s    [24838] +0.39s starting {"node":"26.15.1","electron":null}
+   0.49s    [24838] +0.49s layer built {}
+   0.50s    [24838] +0.50s executed {"id":"same-process","run":"f3046cf5faea635a3706d652ac5fb5e5"}
+   0.50s    [24838] +0.50s executed {"id":"after-restart","run":"ce58dbad6eec422d6fb11636a5c2a207"}
+   0.52s    [24838] +0.52s executed {"id":"while-off","run":"b87eb261b2a06bcf62c43543caa29b8d"}
+   0.53s    [24838] +0.53s workflow body {"id":"same-process"}
+   0.53s    [24838] +0.53s workflow body {"id":"after-restart"}
+   0.54s    [24838] +0.53s executed {"id":"approval","run":"1021473190c88e392a1356b8c93cdbf0"}
+   0.54s    [24838] +0.53s actions done {}
+   0.54s    [24838] +0.54s workflow body {"id":"while-off"}
+   0.54s    [24838] +0.54s activity started {"id":"same-process","name":"first"}
+   0.54s    [24838] +0.54s activity ended {"id":"same-process","name":"first"}
+   0.55s    [24838] +0.55s workflow body {"id":"approval"}
+   0.55s    [24838] +0.55s activity started {"id":"after-restart","name":"first"}
+   0.55s    [24838] +0.55s activity ended {"id":"after-restart","name":"first"}
+   0.55s    [24838] +0.55s activity started {"id":"while-off","name":"first"}
+   0.55s    [24838] +0.55s activity ended {"id":"while-off","name":"first"}
+   0.55s    [24838] +0.55s sleeping {"id":"same-process","due":1798619658895}
+   0.56s    [24838] +0.56s activity started {"id":"approval","name":"first"}
+   0.56s    [24838] +0.56s activity ended {"id":"approval","name":"first"}
+   0.56s    [24838] +0.56s sleeping {"id":"after-restart","due":1798619687901}
+   0.56s    [24838] +0.56s sleeping {"id":"while-off","due":1798619669902}
+  10.56s    [24838] +10.56s workflow body {"id":"same-process"}
+  10.56s    [24838] +10.56s sleeping {"id":"same-process","due":1798619668907}
+  10.56s    [24838] +10.56s awake {"id":"same-process"}
+  10.56s  kill -9 24838
+  10.60s    [24838] exited SIGKILL
+  15.84s    [25686] +15.84s starting {"node":"26.15.1","electron":null}
+  15.87s    [25686] +15.87s layer built {}
+  15.87s    [25686] +15.87s actions done {}
+  15.88s    [25686] +15.88s workflow body {"id":"same-process"}
+  15.89s    [25686] +15.89s sleeping {"id":"same-process","due":1798619674232}
+  15.89s    [25686] +15.89s awake {"id":"same-process"}
+  15.90s    [25686] +15.90s workflow body {"id":"while-off"}
+  15.90s    [25686] +15.90s activity started {"id":"same-process","name":"last"}
+  15.90s    [25686] +15.90s activity ended {"id":"same-process","name":"last"}
+  15.90s    [25686] +15.90s sleeping {"id":"while-off","due":1798619685245}
+  15.90s    [25686] +15.90s awake {"id":"while-off"}
+  15.90s    [25686] +15.90s workflow ended {"id":"same-process","result":"{\"value\":1} none"}
+  15.90s    [25686] +15.90s activity started {"id":"while-off","name":"last"}
+  15.90s    [25686] +15.90s activity ended {"id":"while-off","name":"last"}
+  15.91s    [25686] +15.91s workflow ended {"id":"while-off","result":"{\"value\":1} none"}
+  35.89s    [25686] +35.89s workflow body {"id":"after-restart"}
+  35.89s    [25686] +35.89s sleeping {"id":"after-restart","due":1798619723233}
+  35.89s    [25686] +35.89s awake {"id":"after-restart"}
+  35.89s  kill -9 25686
+  35.90s    [25686] exited SIGKILL
+  36.35s    [26057] +36.35s starting {"node":"26.15.1","electron":null}
+  36.38s    [26057] +36.38s layer built {}
+  36.40s    [26057] +36.40s workflow body {"id":"after-restart"}
+  36.41s    [26057] +36.41s sleeping {"id":"after-restart","due":1798619723753}
+  36.41s    [26057] +36.41s awake {"id":"after-restart"}
+  36.41s    [26057] +36.41s activity started {"id":"after-restart","name":"last"}
+  36.41s    [26057] +36.41s activity ended {"id":"after-restart","name":"last"}
+  36.42s    [26057] +36.42s workflow ended {"id":"after-restart","result":"{\"value\":1} none"}
+  39.39s    [26057] +39.39s approved {"id":"approval"}
+  39.39s    [26057] +39.39s actions done {}
+  39.40s    [26057] +39.40s workflow body {"id":"approval"}
+  39.41s    [26057] +39.41s activity started {"id":"approval","name":"last"}
+  39.41s    [26057] +39.41s activity ended {"id":"approval","name":"last"}
+  39.41s    [26057] +39.41s workflow ended {"id":"approval","result":"{\"value\":1} yes"}
+  39.41s    [26057] +39.41s closing {}
+  39.56s    [26057] +39.55s closed {}
+  39.61s    [26057] exited 0
+  39.61s  stopping took 0.2 s
+  39.61s  --- chosen: due while it runs, due after a restart, and due while it was off
+  40.25s    [26204] +40.24s starting {"node":"26.15.1","electron":null}
+  40.29s    [26204] +40.29s layer built {}
+  40.30s    [26204] +40.30s executed {"id":"same-process","run":"f3046cf5faea635a3706d652ac5fb5e5"}
+  40.32s    [26204] +40.32s executed {"id":"after-restart","run":"ce58dbad6eec422d6fb11636a5c2a207"}
+  40.33s    [26204] +40.33s workflow body {"id":"same-process"}
+  40.33s    [26204] +40.33s workflow body {"id":"after-restart"}
+  40.33s    [26204] +40.33s executed {"id":"while-off","run":"b87eb261b2a06bcf62c43543caa29b8d"}
+  40.34s    [26204] +40.34s activity started {"id":"same-process","name":"first"}
+  40.34s    [26204] +40.34s activity ended {"id":"same-process","name":"first"}
+  40.34s    [26204] +40.34s executed {"id":"approval","run":"1021473190c88e392a1356b8c93cdbf0"}
+  40.34s    [26204] +40.34s actions done {}
+  40.34s    [26204] +40.34s sleeping {"id":"same-process","due":1798619698688}
+  40.34s    [26204] +40.34s workflow body {"id":"while-off"}
+  40.34s    [26204] +40.34s activity started {"id":"after-restart","name":"first"}
+  40.34s    [26204] +40.34s activity ended {"id":"after-restart","name":"first"}
+  40.35s    [26204] +40.35s sleeping {"id":"after-restart","due":1798619727693}
+  40.35s    [26204] +40.35s workflow body {"id":"approval"}
+  40.35s    [26204] +40.35s activity started {"id":"while-off","name":"first"}
+  40.35s    [26204] +40.35s activity ended {"id":"while-off","name":"first"}
+  40.35s    [26204] +40.35s sleeping {"id":"while-off","due":1798619709700}
+  40.36s    [26204] +40.36s activity started {"id":"approval","name":"first"}
+  40.36s    [26204] +40.36s activity ended {"id":"approval","name":"first"}
+  43.49s    [26204] +43.49s workflow body {"id":"same-process"}
+  43.50s    [26204] +43.50s sleeping {"id":"same-process","due":1798619701841}
+  43.50s    [26204] +43.50s awake {"id":"same-process"}
+  43.50s  kill -9 26204
+  43.55s    [26204] exited SIGKILL
+  48.81s    [26528] +48.81s starting {"node":"26.15.1","electron":null}
+  48.85s    [26528] +48.85s layer built {}
+  48.86s    [26528] +48.85s actions done {}
+  48.88s    [26528] +48.88s workflow body {"id":"same-process"}
+  48.89s    [26528] +48.89s sleeping {"id":"same-process","due":1798619707236}
+  48.90s    [26528] +48.90s awake {"id":"same-process"}
+  48.94s    [26528] +48.94s activity started {"id":"same-process","name":"last"}
+  48.94s    [26528] +48.94s activity ended {"id":"same-process","name":"last"}
+  48.94s    [26528] +48.94s workflow ended {"id":"same-process","result":"{\"value\":1} none"}
+  54.93s    [26528] +54.92s workflow body {"id":"while-off"}
+  54.93s    [26528] +54.92s sleeping {"id":"while-off","due":1798619724268}
+  54.93s    [26528] +54.93s awake {"id":"while-off"}
+  54.95s    [26528] +54.94s activity started {"id":"while-off","name":"last"}
+  54.95s    [26528] +54.94s activity ended {"id":"while-off","name":"last"}
+  54.95s    [26528] +54.95s workflow ended {"id":"while-off","result":"{\"value\":1} none"}
+  72.92s    [26528] +72.92s workflow body {"id":"after-restart"}
+  72.92s    [26528] +72.92s sleeping {"id":"after-restart","due":1798619760267}
+  72.92s    [26528] +72.92s awake {"id":"after-restart"}
+  72.92s  kill -9 26528
+  72.93s    [26528] exited SIGKILL
+  73.34s    [27636] +73.34s starting {"node":"26.15.1","electron":null}
+  73.38s    [27636] +73.38s layer built {}
+  73.40s    [27636] +73.40s workflow body {"id":"after-restart"}
+  73.42s    [27636] +73.41s sleeping {"id":"after-restart","due":1798619760759}
+  73.45s    [27636] +73.44s awake {"id":"after-restart"}
+  73.46s    [27636] +73.46s activity started {"id":"after-restart","name":"last"}
+  73.46s    [27636] +73.46s activity ended {"id":"after-restart","name":"last"}
+  73.46s    [27636] +73.46s workflow ended {"id":"after-restart","result":"{\"value\":1} none"}
+  76.39s    [27636] +76.39s approved {"id":"approval"}
+  76.39s    [27636] +76.39s actions done {}
+  76.39s    [27636] +76.39s workflow body {"id":"approval"}
+  76.40s    [27636] +76.40s activity started {"id":"approval","name":"last"}
+  76.40s    [27636] +76.40s activity ended {"id":"approval","name":"last"}
+  76.40s    [27636] +76.40s workflow ended {"id":"approval","result":"{\"value\":1} yes"}
+  76.40s    [27636] +76.40s closing {}
+  76.41s    [27636] +76.41s closed {}
+  76.42s    [27636] exited 0
+  76.42s  stopping took 0.0 s

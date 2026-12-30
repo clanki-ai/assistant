@@ -1,0 +1,93 @@
+
+=== 3-killer
+   0.00s  --- as the engine does it
+   0.47s    [24835] +0.47s starting {"node":"26.15.1","electron":null}
+   0.51s    [24835] +0.51s layer built {}
+   0.53s    [24835] +0.52s actions done {}
+   0.54s    [24835] +0.54s kill started {"id":"k","starts":1,"attempt":1}
+   0.56s    [24835] exited SIGKILL
+   0.80s    [24876] +0.80s starting {"node":"26.15.1","electron":null}
+   0.82s    [24876] +0.82s layer built {}
+   0.82s    [24876] +0.82s actions done {}
+   0.84s    [24876] +0.84s kill started {"id":"k","starts":2,"attempt":1}
+   0.84s    [24876] exited SIGKILL
+   1.07s    [25059] +1.07s starting {"node":"26.15.1","electron":null}
+   1.09s    [25059] +1.09s layer built {}
+   1.09s    [25059] +1.09s actions done {}
+   1.11s    [25059] +1.11s kill started {"id":"k","starts":3,"attempt":1}
+   1.11s    [25059] exited SIGKILL
+   1.34s    [25258] +1.34s starting {"node":"26.15.1","electron":null}
+   1.35s    [25258] +1.35s layer built {}
+   1.35s    [25258] +1.35s actions done {}
+   1.37s    [25258] +1.37s kill started {"id":"k","starts":4,"attempt":1}
+   1.37s    [25258] exited SIGKILL
+   1.58s    [25340] +1.58s starting {"node":"26.15.1","electron":null}
+   1.60s    [25340] +1.60s layer built {}
+   1.60s    [25340] +1.60s actions done {}
+   1.62s    [25340] +1.62s kill started {"id":"k","starts":5,"attempt":1}
+   1.62s    [25340] exited SIGKILL
+   1.83s    [25342] +1.83s starting {"node":"26.15.1","electron":null}
+   1.85s    [25342] +1.85s layer built {}
+   1.85s    [25342] +1.85s actions done {}
+   1.87s    [25342] +1.87s kill started {"id":"k","starts":6,"attempt":1}
+   1.87s    [25342] exited SIGKILL
+   2.07s    [25344] +2.07s starting {"node":"26.15.1","electron":null}
+   2.09s    [25344] +2.09s layer built {}
+   2.09s    [25344] +2.09s actions done {}
+   2.10s    [25344] +2.10s kill started {"id":"k","starts":7,"attempt":1}
+   2.11s    [25344] exited SIGKILL
+   2.32s    [25346] +2.32s starting {"node":"26.15.1","electron":null}
+   2.33s    [25346] +2.33s layer built {}
+   2.33s    [25346] +2.33s actions done {}
+   2.35s    [25346] +2.35s kill started {"id":"k","starts":8,"attempt":1}
+   2.35s    [25346] exited SIGKILL
+   2.56s    [25347] +2.56s starting {"node":"26.15.1","electron":null}
+   2.57s    [25347] +2.57s layer built {}
+   2.57s    [25347] +2.57s actions done {}
+   2.59s    [25347] +2.59s kill started {"id":"k","starts":9,"attempt":1}
+   2.59s    [25347] exited SIGKILL
+   2.82s    [25349] +2.81s starting {"node":"26.15.1","electron":null}
+   2.83s    [25349] +2.83s layer built {}
+   2.83s    [25349] +2.83s actions done {}
+   2.85s    [25349] +2.85s kill started {"id":"k","starts":10,"attempt":1}
+   2.85s    [25349] exited SIGKILL
+   2.85s  --- with a count of our own
+   3.09s    [25361] +3.09s starting {"node":"26.15.1","electron":null}
+   3.11s    [25361] +3.11s layer built {}
+   3.12s    [25361] +3.12s actions done {}
+   3.13s    [25361] +3.13s kill started {"id":"k","starts":1,"attempt":1}
+   3.13s    [25361] exited SIGKILL
+   3.36s    [25371] +3.36s starting {"node":"26.15.1","electron":null}
+   3.38s    [25371] +3.38s layer built {}
+   3.38s    [25371] +3.38s actions done {}
+   3.39s    [25371] +3.39s kill started {"id":"k","starts":2,"attempt":1}
+   3.40s    [25371] exited SIGKILL
+   3.65s    [25387] +3.65s starting {"node":"26.15.1","electron":null}
+   3.66s    [25387] +3.66s layer built {}
+   3.66s    [25387] +3.66s actions done {}
+   3.68s    [25387] +3.68s kill started {"id":"k","starts":3,"attempt":1}
+   3.68s    [25387] exited SIGKILL
+   4.14s    [25394] +4.12s starting {"node":"26.15.1","electron":null}
+   4.17s    [25394] +4.17s layer built {}
+   4.17s    [25394] +4.17s actions done {}
+   4.19s    [25394] +4.19s kill started {"id":"k","starts":4,"attempt":1}
+   4.22s    [25394] exited SIGKILL
+   4.58s    [25448] +4.57s starting {"node":"26.15.1","electron":null}
+   4.62s    [25448] +4.62s layer built {}
+   4.62s    [25448] +4.62s actions done {}
+   4.65s    [25448] +4.65s kill started {"id":"k","starts":5,"attempt":1}
+   4.66s    [25448] exited SIGKILL
+   5.58s    [25462] +5.57s starting {"node":"26.15.1","electron":null}
+   5.60s    [25462] +5.60s layer built {}
+   5.60s    [25462] +5.60s actions done {}
+   5.65s    [25462] +5.65s kill started {"id":"k","starts":6,"attempt":1}
+   6.03s    [25462] exited SIGKILL
+   7.39s    [25492] +7.39s starting {"node":"26.15.1","electron":null}
+   7.44s    [25492] +7.43s layer built {}
+   7.44s    [25492] +7.43s actions done {}
+   7.49s    [25492] +7.48s kill started {"id":"k","starts":7,"attempt":1}
+   7.50s    [25492] +7.50s workflow cause {"id":"k","cause":"Cause([Fail(\"It stopped the process 6 times\")])"}
+   7.52s    [25492] +7.51s closing {}
+   7.64s    [25492] +7.64s closed {}
+   7.71s    [25492] exited 0
+   7.71s  stopping took 0.2 s

@@ -1,0 +1,35 @@
+
+=== 8-idle
+   0.00s  --- "default"
+   0.36s    [24829] +0.36s starting {"node":"26.15.1","electron":null}
+   0.41s    [24829] +0.41s layer built {}
+  65.44s    [24829] +65.44s statements per minute {"reads":26,"writes":12,"transactions":6,"cpuMs":129}
+  65.44s    [24829] +65.44s   statement {"perMinute":6,"query":"UPDATE \"cluster_runners\" SET last_heartbeat = CURRENT_TIMESTAMP WHERE address = ?"}
+  65.44s    [24829] +65.44s   statement {"perMinute":20,"query":"SELECT runner, healthy FROM \"cluster_runners\" WHERE last_heartbeat > datetime(CURRENT_TIMESTAMP, '-35 seconds'"}
+  65.44s    [24829] +65.44s   statement {"perMinute":6,"query":"SELECT CAST(m.id AS TEXT) AS id, m.message_id, m.shard_id, m.entity_type, m.entity_id, m.kind, m.tag, m.payloa"}
+  65.44s    [24829] +65.44s   statement {"perMinute":6,"query":"UPDATE \"cluster_locks\" SET acquired_at = CURRENT_TIMESTAMP WHERE address = ? AND shard_id IN (…) RETURNING sha"}
+  65.44s    [24829] +65.44s actions done {}
+  65.44s    [24829] +65.44s closing {}
+  65.55s    [24829] +65.55s closed {}
+  65.56s    [24829] exited 0
+  65.57s  stopping took 0.1 s
+  65.57s  --- "chosen"
+  65.98s    [27514] +65.98s starting {"node":"26.15.1","electron":null}
+  66.01s    [27514] +66.01s layer built {}
+ 131.01s    [27514] +131.01s statements per minute {"reads":60,"writes":0,"transactions":60,"cpuMs":245}
+ 131.01s    [27514] +131.01s   statement {"perMinute":60,"query":"SELECT CAST(m.id AS TEXT) AS id, m.message_id, m.shard_id, m.entity_type, m.entity_id, m.kind, m.tag, m.payloa"}
+ 131.01s    [27514] +131.01s actions done {}
+ 131.01s    [27514] +131.01s closing {}
+ 131.02s    [27514] +131.02s closed {}
+ 131.03s    [27514] exited 0
+ 131.03s  stopping took 0.0 s
+ 131.03s  --- {"runnerStorage":"memory","sharding":{"entityMessagePollInterval":"5 seconds"}}
+ 131.24s    [30094] +131.24s starting {"node":"26.15.1","electron":null}
+ 131.26s    [30094] +131.26s layer built {}
+ 196.26s    [30094] +196.26s statements per minute {"reads":12,"writes":0,"transactions":12,"cpuMs":87}
+ 196.26s    [30094] +196.26s   statement {"perMinute":12,"query":"SELECT CAST(m.id AS TEXT) AS id, m.message_id, m.shard_id, m.entity_type, m.entity_id, m.kind, m.tag, m.payloa"}
+ 196.26s    [30094] +196.26s actions done {}
+ 196.26s    [30094] +196.26s closing {}
+ 196.28s    [30094] +196.28s closed {}
+ 196.28s    [30094] exited 0
+ 196.28s  stopping took 0.0 s

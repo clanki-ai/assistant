@@ -56,7 +56,7 @@
       }
     },
     "packages/engine": {
-      "includeEntryExports": true,
+      "entry": ["spike/*.ts!"],
       "project": ["**/*.ts!", "!src/testing/**!"]
     },
     "packages/integrations": {

@@ -1,0 +1,29 @@
+
+=== 7b-gated
+   0.43s    [36956] +0.42s layer built {}
+   2.43s    [36956] +2.43s cleanup done {}
+   2.44s    [36956] +2.44s started {}
+   2.47s    [36956] +2.47s activity started {"id":"g","name":"before"}
+   2.47s    [36956] +2.47s activity ended {"id":"g","name":"before"}
+   2.47s    [36956] +2.47s activity started {"id":"g","name":"stubborn"}
+   3.46s    [36956] +3.46s closing {}
+   5.46s       [09:37:41.808] WARN (#16): No healthy runners available {
+   5.46s         module: 'effect/cluster/Sharding',
+   5.46s         fiber: 'RunnerStorage sync',
+   5.46s         runner: RunnerAddress(localhost:34431)
+   5.46s       }
+   8.46s    [36956] +8.46s gave up {}
+   8.47s    [36956] exited 0
+   8.47s  --- the next start, with a run left to continue
+   8.71s    [38631] +8.71s layer built {}
+  10.71s    [38631] +10.71s cleanup done {}
+  10.73s    [38631] +10.73s started {}
+  10.77s    [38631] +10.77s activity started {"id":"g","name":"stubborn"}
+  11.73s    [38631] +11.73s closing {}
+  13.75s       [09:37:50.094] WARN (#16): No healthy runners available {
+  13.75s         module: 'effect/cluster/Sharding',
+  13.75s         fiber: 'RunnerStorage sync',
+  13.75s         runner: RunnerAddress(localhost:34431)
+  13.75s       }
+  16.73s    [38631] +16.73s gave up {}
+  16.74s    [38631] exited 0

@@ -1,0 +1,23 @@
+
+=== 5b-retention-while-paused
+   0.49s    [24839] +0.48s starting {"node":"26.15.1","electron":null}
+   0.54s    [24839] +0.54s layer built {}
+   0.56s    [24839] +0.56s executed {"id":"paused","run":"ffcc78f9e8bf404863545c4dbb210deb"}
+   0.57s    [24839] +0.56s workflow body {"id":"paused"}
+   0.57s    [24839] +0.57s activity started {"id":"paused","name":"first"}
+   0.57s    [24839] +0.57s activity ended {"id":"paused","name":"first"}
+   2.56s    [24839] +2.56s deleted processed {"deleted":2}
+   2.56s    [24839] +2.56s actions done {}
+   2.56s    [24839] +2.56s closing {}
+   2.57s    [24839] +2.57s closed {}
+   2.58s    [24839] exited 0
+   2.58s  stopping took 0.0 s
+   2.80s    [25348] +2.80s starting {"node":"26.15.1","electron":null}
+   2.82s    [25348] +2.82s layer built {}
+   2.82s    [25348] +2.82s approved {"id":"paused"}
+   7.83s    [25348] +7.83s polled {"id":"paused","result":"nothing"}
+   7.83s    [25348] +7.83s actions done {}
+   7.83s    [25348] +7.83s closing {}
+   7.84s    [25348] +7.84s closed {}
+   7.91s    [25348] exited 0
+   7.91s  stopping took 0.1 s

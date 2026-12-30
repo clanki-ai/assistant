@@ -1,0 +1,77 @@
+
+=== 2-crash
+   0.00s  --- default
+   0.50s    [24837] +0.47s starting {"node":"26.15.1","electron":null}
+   0.57s    [24837] +0.57s layer built {}
+   0.58s    [24837] +0.58s executed {"id":"a","run":"38de9c224cee19915fca4c54827a68e0"}
+   0.58s    [24837] +0.58s actions done {}
+   0.59s    [24837] +0.59s workflow body {"id":"a"}
+   0.60s    [24837] +0.60s activity started {"id":"a","name":"first"}
+   0.60s    [24837] +0.60s activity ended {"id":"a","name":"first"}
+   0.60s    [24837] +0.60s activity started {"id":"a","name":"slow"}
+   1.61s  kill -9 24837
+   1.61s    [24837] exited SIGKILL
+   1.83s    [25343] +1.82s starting {"node":"26.15.1","electron":null}
+   1.85s    [25343] +1.85s layer built {}
+   1.85s    [25343] +1.85s actions done {}
+   1.86s    [25343] +1.86s workflow body {"id":"a"}
+   1.87s    [25343] +1.87s activity started {"id":"a","name":"slow"}
+   1.87s  → "slow" ran again 0.26 s after the new process was started
+   5.89s    [25343] +5.88s activity ended {"id":"a","name":"slow"}
+   5.97s    [25343] +5.96s activity started {"id":"a","name":"last"}
+   5.99s    [25343] +5.96s activity ended {"id":"a","name":"last"}
+   6.00s    [25343] +5.99s workflow ended {"id":"a","result":"{\"value\":1} none"}
+   6.01s    [25343] +6.00s closing {}
+   7.27s    [25343] +7.27s closed {}
+   7.46s    [25343] exited 0
+   7.46s  stopping took 1.5 s
+   7.46s  --- chosen
+   8.23s    [25534] +8.22s starting {"node":"26.15.1","electron":null}
+   8.29s    [25534] +8.29s layer built {}
+   8.32s    [25534] +8.32s executed {"id":"a","run":"38de9c224cee19915fca4c54827a68e0"}
+   8.32s    [25534] +8.32s actions done {}
+   8.33s    [25534] +8.33s workflow body {"id":"a"}
+   8.34s    [25534] +8.34s activity started {"id":"a","name":"first"}
+   8.34s    [25534] +8.34s activity ended {"id":"a","name":"first"}
+   8.35s    [25534] +8.35s activity started {"id":"a","name":"slow"}
+   9.36s  kill -9 25534
+   9.37s    [25534] exited SIGKILL
+   9.67s    [25574] +9.67s starting {"node":"26.15.1","electron":null}
+   9.70s    [25574] +9.69s layer built {}
+   9.70s    [25574] +9.69s actions done {}
+   9.70s    [25574] +9.70s workflow body {"id":"a"}
+   9.72s    [25574] +9.72s activity started {"id":"a","name":"slow"}
+   9.72s  → "slow" ran again 0.351 s after the new process was started
+  13.72s    [25574] +13.72s activity ended {"id":"a","name":"slow"}
+  13.73s    [25574] +13.73s activity started {"id":"a","name":"last"}
+  13.73s    [25574] +13.73s activity ended {"id":"a","name":"last"}
+  13.73s    [25574] +13.73s workflow ended {"id":"a","result":"{\"value\":1} none"}
+  13.73s    [25574] +13.73s closing {}
+  13.74s    [25574] +13.74s closed {}
+  13.75s    [25574] exited 0
+  13.75s  stopping took 0.0 s
+  13.75s  --- default, but the environment names another PORT at the second start
+  13.98s    [25672] +13.98s starting {"node":"26.15.1","electron":null}
+  14.01s    [25672] +14.01s layer built {}
+  14.02s    [25672] +14.02s executed {"id":"a","run":"38de9c224cee19915fca4c54827a68e0"}
+  14.02s    [25672] +14.02s actions done {}
+  14.03s    [25672] +14.03s workflow body {"id":"a"}
+  14.03s    [25672] +14.03s activity started {"id":"a","name":"first"}
+  14.03s    [25672] +14.03s activity ended {"id":"a","name":"first"}
+  14.04s    [25672] +14.04s activity started {"id":"a","name":"slow"}
+  15.04s  kill -9 25672
+  15.05s    [25672] exited SIGKILL
+  15.29s    [25681] +15.29s starting {"node":"26.15.1","electron":null}
+  15.31s    [25681] +15.31s layer built {}
+  15.31s    [25681] +15.31s actions done {}
+  51.58s    [25681] +51.58s workflow body {"id":"a"}
+  51.60s    [25681] +51.60s activity started {"id":"a","name":"slow"}
+  51.60s  → "slow" ran again 36.548 s after the new process was started
+  55.60s    [25681] +55.60s activity ended {"id":"a","name":"slow"}
+  55.61s    [25681] +55.61s activity started {"id":"a","name":"last"}
+  55.61s    [25681] +55.61s activity ended {"id":"a","name":"last"}
+  55.61s    [25681] +55.61s workflow ended {"id":"a","result":"{\"value\":1} none"}
+  55.62s    [25681] +55.62s closing {}
+  55.92s    [25681] +55.92s closed {}
+  55.93s    [25681] exited 0
+  55.93s  stopping took 0.3 s

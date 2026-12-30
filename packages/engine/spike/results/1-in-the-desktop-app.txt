@@ -1,0 +1,18 @@
+Clanki is running at http://127.0.0.1:24900 (data in …)
+To open it in a browser, get a link with `clanki link`, or `pnpm clanki link` from source.
+{"at":1798619963775,"event":"starting","node":"24.24.0","electron":"45.8.2"}
+{"at":1798619964032,"event":"layer built"}
+{"at":1798619964032,"event":"sql","rows":[{"sqlite":"3.45.1"}]}
+{"at":1798619964144,"event":"executed","id":"in-server","run":"9203eb6f141414228d8588957de4c74d"}
+{"at":1798619964271,"event":"workflow body","id":"in-server"}
+{"at":1798619964277,"event":"sleeping","id":"in-server","due":1798619989277}
+{"at":1798619964278,"event":"awake","id":"in-server"}
+{"at":1798619994148,"event":"approved","id":"in-server"}
+{"at":1798619994161,"event":"workflow body","id":"in-server"}
+{"at":1798619994165,"event":"sleeping","id":"in-server","due":1798620019165}
+{"at":1798619994166,"event":"awake","id":"in-server"}
+{"at":1798619994172,"event":"activity started","id":"in-server","name":"last"}
+{"at":1798619994172,"event":"activity ended","id":"in-server","name":"last"}
+{"at":1798619994175,"event":"workflow ended","id":"in-server","result":"{\"value\":1} yes"}
+{"at":1798619996159,"event":"polled","id":"in-server","result":"success {\"value\":1} yes"}
+{"at":1798619996159,"event":"actions done"}

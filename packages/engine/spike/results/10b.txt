@@ -1,0 +1,234 @@
+
+=== 10b-busy-crash
+   0.00s  --- busy timeout 0 ms
+   0.72s    [44194] +0.72s starting {"node":"26.15.1","electron":null}
+   0.76s    [44194] +0.76s layer built {}
+   0.78s       [09:38:37.146] WARN (#14): Could not read messages from storage ~effect/cluster/ClusterError/PersistenceError: 
+   0.78s           at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/cluster/ClusterError.js:118:59 {
+   0.78s         [cause]: effect/sql/SqlError: Failed to begin transaction
+   0.78s             at catch (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:129:25)
+   0.78s             at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:40 {
+   0.78s           [cause]: effect/sql/SqlError/LockTimeoutError: Failed to begin transaction
+   0.78s               at classifySqliteError (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/sql/SqlError.js:465:14)
+   0.78s               at classifyError (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:28:54)
+   0.78s               at catch (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:130:19)
+   0.78s               at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:40 {
+   0.78s             [cause]: LibsqlError: SQLITE_BUSY: database is locked
+   0.78s                 at mapSqliteError (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:653:16)
+   0.78s                 at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:556:15)
+   0.78s                 at Sqlite3Client.transaction (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:328:13)
+   0.78s                 at async sdk.transaction (file://./packages/engine/spike/engine.ts:42:24) {
+   0.78s               [cause]: SqliteError: database is locked
+   0.78s                   at convertError (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:59:12)
+   0.78s                   at Statement.run (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:335:13)
+   0.78s                   at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:549:34)
+   0.78s                   at Sqlite3Client.transaction (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:328:13)
+   0.78s                   at async sdk.transaction (file://./packages/engine/spike/engine.ts:42:24)
+   0.78s             }
+   0.78s           }
+   0.78s         }
+   0.78s       } {
+   0.78s         module: 'effect/cluster/Sharding',
+   0.78s         fiber: 'Storage read loop',
+   0.78s         runner: RunnerAddress(localhost:34431)
+   0.78s       }
+   1.77s       [09:38:38.141] WARN (#14): Could not read messages from storage ~effect/cluster/ClusterError/PersistenceError: 
+   1.79s           at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/cluster/ClusterError.js:118:59 {
+   1.79s         [cause]: effect/sql/SqlError: Failed to begin transaction
+   1.80s             at catch (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:129:25)
+   1.80s             at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:40 {
+   1.80s           [cause]: effect/sql/SqlError/LockTimeoutError: Failed to begin transaction
+   1.80s               at classifySqliteError (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/sql/SqlError.js:465:14)
+   1.80s               at classifyError (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:28:54)
+   1.80s               at catch (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:130:19)
+   1.80s               at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:40 {
+   1.80s             [cause]: LibsqlError: SQLITE_BUSY: database is locked
+   1.80s                 at mapSqliteError (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:653:16)
+   1.80s                 at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:556:15)
+   1.80s                 at Sqlite3Client.transaction (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:328:13)
+   1.80s                 at async sdk.transaction (file://./packages/engine/spike/engine.ts:42:24) {
+   1.80s               [cause]: SqliteError: database is locked
+   1.80s                   at convertError (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:59:12)
+   1.80s                   at Statement.run (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:335:13)
+   1.80s                   at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:549:34)
+   1.80s                   at Sqlite3Client.transaction (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:328:13)
+   1.80s                   at async sdk.transaction (file://./packages/engine/spike/engine.ts:42:24)
+   1.80s             }
+   1.80s           }
+   1.80s         }
+   1.80s       } {
+   1.80s         module: 'effect/cluster/Sharding',
+   1.80s         fiber: 'Storage read loop',
+   1.80s         runner: RunnerAddress(localhost:34431)
+   1.80s       }
+   2.77s       [09:38:39.145] WARN (#14): Could not read messages from storage ~effect/cluster/ClusterError/PersistenceError: 
+   2.78s           at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/cluster/ClusterError.js:118:59 {
+   2.78s         [cause]: effect/sql/SqlError: Failed to begin transaction
+   2.78s             at catch (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:129:25)
+   2.78s             at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:40 {
+   2.78s           [cause]: effect/sql/SqlError/LockTimeoutError: Failed to begin transaction
+   2.78s               at classifySqliteError (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/sql/SqlError.js:465:14)
+   2.78s               at classifyError (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:28:54)
+   2.78s               at catch (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:130:19)
+   2.78s               at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:40 {
+   2.78s             [cause]: LibsqlError: SQLITE_BUSY: database is locked
+   2.78s                 at mapSqliteError (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:653:16)
+   2.78s                 at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:556:15)
+   2.78s                 at Sqlite3Client.transaction (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:328:13)
+   2.78s                 at async sdk.transaction (file://./packages/engine/spike/engine.ts:42:24) {
+   2.78s               [cause]: SqliteError: database is locked
+   2.78s                   at convertError (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:59:12)
+   2.78s                   at Statement.run (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:335:13)
+   2.78s                   at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:549:34)
+   2.78s                   at Sqlite3Client.transaction (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:328:13)
+   2.78s                   at async sdk.transaction (file://./packages/engine/spike/engine.ts:42:24)
+   2.78s             }
+   2.78s           }
+   2.78s         }
+   2.78s       } {
+   2.78s         module: 'effect/cluster/Sharding',
+   2.78s         fiber: 'Storage read loop',
+   2.78s         runner: RunnerAddress(localhost:34431)
+   2.78s       }
+   3.00s  unlocked
+file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/cluster/ClusterError.js:118
+    return Effect.catchCause(effect, cause => Effect.fail(new PersistenceError({
+                                                          ^
+
+PersistenceError [~effect/cluster/ClusterError/PersistenceError]
+    at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/cluster/ClusterError.js:118:59
+    at OnFailureImpl.andThenCont [as ~effect/Effect/failureCont] (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:1217:10)
+    at ~effect/Effect/evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/core.js:400:30)
+    at FiberImpl.runLoop (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:526:99)
+    ... 3 lines matching cause stack trace ...
+    at FiberImpl.evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:436:29)
+    at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:919:17
+    at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:896:52 {
+  _tag: 'PersistenceError',
+  '~effect/cluster/ClusterError': '~effect/cluster/ClusterError',
+  [cause]: SqlError [effect/sql/SqlError]: Failed to commit transaction
+      at catch (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:137:25)
+      at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:40
+      ... 5 lines matching cause stack trace ...
+      at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:438:23
+      at AsyncResource.runInAsyncScope (node:async_hooks:226:14)
+      at FiberImpl.evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:436:29) {
+    _tag: 'SqlError',
+    reason: LockTimeoutError [effect/sql/SqlError/LockTimeoutError]: Failed to commit transaction
+        at classifySqliteError (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/sql/SqlError.js:465:14)
+        at classifyError (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:28:54)
+        at catch (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:138:19)
+        at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:40
+        at ~effect/Utils/internal (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/Utils.js:71:14)
+        at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:21
+        at ~effect/Effect/evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:827:12)
+        at FiberImpl.runLoop (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:526:99)
+        at FiberImpl.evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:455:23)
+        at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:438:23 {
+      _tag: 'LockTimeoutError',
+      operation: 'commitTransaction',
+      '~effect/sql/SqlError/Reason': '~effect/sql/SqlError/Reason',
+      [cause]: LibsqlError: SQLITE_BUSY: cannot commit transaction - SQL statements in progress
+          at mapSqliteError (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:653:16)
+          at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:556:15)
+          at Sqlite3Transaction.commit (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:469:13)
+          ... 5 lines matching cause stack trace ...
+          at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:438:23
+          at AsyncResource.runInAsyncScope (node:async_hooks:226:14) {
+        code: 'SQLITE_BUSY',
+        extendedCode: 'SQLITE_BUSY',
+        rawCode: 5,
+        [cause]: SqliteError: cannot commit transaction - SQL statements in progress
+            at convertError (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:59:12)
+            at Statement.run (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:335:13)
+            at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:549:34)
+            at Sqlite3Transaction.commit (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:469:13)
+            at try (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:136:29)
+            at MixedScheduler.<anonymous> (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:896:7)
+            at ~effect/Effect/evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:915:38)
+            at FiberImpl.runLoop (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:526:99)
+            at FiberImpl.evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:455:23)
+            at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:438:23 {
+          code: 'SQLITE_BUSY',
+          rawCode: 5
+        }
+      }
+    },
+    '~effect/sql/SqlError': '~effect/sql/SqlError',
+    cause: LockTimeoutError [effect/sql/SqlError/LockTimeoutError]: Failed to commit transaction
+        at classifySqliteError (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/sql/SqlError.js:465:14)
+        at classifyError (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:28:54)
+        at catch (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:138:19)
+        at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:40
+        at ~effect/Utils/internal (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/Utils.js:71:14)
+        at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:890:21
+        at ~effect/Effect/evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:827:12)
+        at FiberImpl.runLoop (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:526:99)
+        at FiberImpl.evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:455:23)
+        at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:438:23 {
+      _tag: 'LockTimeoutError',
+      operation: 'commitTransaction',
+      '~effect/sql/SqlError/Reason': '~effect/sql/SqlError/Reason',
+      [cause]: LibsqlError: SQLITE_BUSY: cannot commit transaction - SQL statements in progress
+          at mapSqliteError (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:653:16)
+          at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:556:15)
+          at Sqlite3Transaction.commit (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:469:13)
+          ... 5 lines matching cause stack trace ...
+          at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:438:23
+          at AsyncResource.runInAsyncScope (node:async_hooks:226:14) {
+        code: 'SQLITE_BUSY',
+        extendedCode: 'SQLITE_BUSY',
+        rawCode: 5,
+        [cause]: SqliteError: cannot commit transaction - SQL statements in progress
+            at convertError (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:59:12)
+            at Statement.run (./node_modules/.pnpm/libsql@0.5.29/node_modules/libsql/index.js:335:13)
+            at executeStmt (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:549:34)
+            at Sqlite3Transaction.commit (file://./node_modules/.pnpm/@libsql+client@0.18.0/node_modules/@libsql/client/lib-esm/sqlite3.js:469:13)
+            at try (file://./node_modules/.pnpm/@effect+sql-libsql@4.2.2_effect@4.2.2/node_modules/@effect/sql-libsql/dist/LibsqlClient.js:136:29)
+            at MixedScheduler.<anonymous> (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:896:7)
+            at ~effect/Effect/evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:915:38)
+            at FiberImpl.runLoop (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:526:99)
+            at FiberImpl.evaluate (file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:455:23)
+            at file://./node_modules/.pnpm/effect@4.2.2/node_modules/effect/dist/internal/effect.js:438:23 {
+          code: 'SQLITE_BUSY',
+          rawCode: 5
+        }
+      }
+    }
+  }
+}
+
+Node.js v26.15.1
+   3.78s    [44194] exited 1
+   4.08s  → rows that another connection sees: {"rows":0}
+   4.08s  kill -9 44194
+   4.46s    [44486] +4.46s starting {"node":"26.15.1","electron":null}
+   4.50s    [44486] +4.50s layer built {}
+   6.01s    [44486] +6.01s polled {"id":"x","result":"nothing"}
+   6.01s    [44486] +6.01s actions done {}
+   6.01s    [44486] +6.01s closing {}
+   6.03s    [44486] +6.03s closed {}
+   6.08s    [44486] exited 0
+   6.08s  stopping took 0.1 s
+   6.08s  --- busy timeout 5000 ms
+   6.60s    [44587] +6.60s starting {"node":"26.15.1","electron":null}
+   6.64s    [44587] +6.64s layer built {}
+   8.84s  unlocked
+   9.65s    [44587] +9.65s executed {"id":"x","run":"c7cb28c55bdd4244b75c5560f2616fab"}
+   9.65s    [44587] +9.65s actions done {}
+   9.65s    [44587] +9.65s workflow body {"id":"x"}
+   9.66s    [44587] +9.66s activity started {"id":"x","name":"first"}
+   9.66s    [44587] +9.66s activity ended {"id":"x","name":"first"}
+   9.96s  → rows that another connection sees: {"rows":2}
+   9.96s  kill -9 44587
+   9.97s    [44587] exited SIGKILL
+  10.24s    [44924] +10.24s starting {"node":"26.15.1","electron":null}
+  10.26s    [44924] +10.26s layer built {}
+  11.77s    [44924] +11.77s   row {"type":"Workflow/Demo","tag":"run","processed":1,"claimed":1,"name":null,"reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Suspended\",\"cause\":null}}"}
+  11.77s    [44924] +11.77s   row {"type":"Workflow/Demo","tag":"activity","processed":1,"claimed":1,"name":"first","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":{\"value\":1}}"}
+  11.77s    [44924] +11.77s polled {"id":"x","result":"suspended"}
+  11.77s    [44924] +11.77s actions done {}
+  11.77s    [44924] +11.77s closing {}
+  11.78s    [44924] +11.78s closed {}
+  11.79s    [44924] exited 0
+  11.79s  stopping took 0.0 s

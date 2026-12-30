@@ -1,0 +1,26 @@
+
+=== 7-start
+   0.45s    [24841] +0.45s starting {"node":"26.15.1","electron":null}
+   0.48s    [24841] +0.48s layer built {}
+   0.49s    [24841] +0.49s executed {"id":"a","run":"38de9c224cee19915fca4c54827a68e0"}
+   0.49s    [24841] +0.49s actions done {}
+   0.50s    [24841] +0.50s workflow body {"id":"a"}
+   0.51s    [24841] +0.51s activity started {"id":"a","name":"first"}
+   0.51s    [24841] +0.51s activity ended {"id":"a","name":"first"}
+   0.53s    [24841] +0.52s activity started {"id":"a","name":"slow"}
+   0.53s  kill -9 24841
+   0.55s    [24841] exited SIGKILL
+   0.55s  --- nothing but the layer is built now
+   0.78s    [24879] +0.78s starting {"node":"26.15.1","electron":null}
+   0.80s    [24879] +0.80s layer built {}
+   0.80s    [24879] +0.80s actions done {}
+   0.81s    [24879] +0.81s workflow body {"id":"a"}
+   0.83s    [24879] +0.83s activity started {"id":"a","name":"slow"}
+   3.85s    [24879] +3.84s activity ended {"id":"a","name":"slow"}
+   3.85s    [24879] +3.85s activity started {"id":"a","name":"last"}
+   3.85s    [24879] +3.85s activity ended {"id":"a","name":"last"}
+   3.86s    [24879] +3.85s workflow ended {"id":"a","result":"{\"value\":1} none"}
+   3.87s    [24879] +3.87s closing {}
+   3.95s    [24879] +3.95s closed {}
+   4.00s    [24879] exited 0
+   4.00s  stopping took 0.1 s

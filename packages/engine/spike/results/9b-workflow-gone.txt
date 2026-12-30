@@ -1,0 +1,43 @@
+
+=== 9b-workflow-gone
+   0.48s    [24830] +0.47s starting {"node":"26.15.1","electron":null}
+   0.51s    [24830] +0.50s layer built {}
+   0.55s    [24830] +0.55s executed {"id":"g","run":"eb6012251fed56a2cccd01d422576303"}
+   0.55s    [24830] +0.55s actions done {}
+   0.56s    [24830] +0.56s workflow body {"id":"g"}
+   0.57s    [24830] +0.56s activity started {"id":"g","name":"first"}
+   0.57s    [24830] +0.56s activity ended {"id":"g","name":"first"}
+   0.57s    [24830] +0.57s sleeping {"id":"g","due":1798619658886}
+   1.08s    [24830] +1.08s closing {}
+   1.09s    [24830] +1.09s closed {}
+   1.09s    [24830] exited 0
+   1.09s  stopping took 0.0 s
+   1.32s    [25232] +1.32s starting {"node":"26.15.1","electron":null}
+   1.34s    [25232] +1.34s layer built {}
+  13.34s    [25232] +13.34s   row {"type":"Workflow/Demo","tag":"run","processed":1,"claimed":1,"name":null,"reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Suspended\",\"cause\":null}}"}
+  13.34s    [25232] +13.34s   row {"type":"Workflow/Demo","tag":"activity","processed":1,"claimed":1,"name":"first","reply":"{\"_tag\":\"Success\",\"value\":{\"_tag\":\"Complete\",\"exit\":{\"_tag\":\"Success\",\"value\":{\"value\":1}}"}
+  13.34s    [25232] +13.34s   row {"type":"Workflow/-/DurableClock","tag":"run","processed":0,"claimed":1,"name":"pause","reply":null}
+  13.34s    [25232] +13.34s actions done {}
+  13.34s    [25232] +13.34s closing {}
+  13.36s       [09:34:28.679] WARN (#15): No healthy runners available {
+  13.36s         module: 'effect/cluster/Sharding',
+  13.36s         fiber: 'RunnerStorage sync',
+  13.36s         runner: RunnerAddress(localhost:34431)
+  13.36s       }
+  16.22s    [25232] +16.22s closed {}
+  16.23s    [25232] exited 0
+  16.23s  stopping took 2.9 s
+  16.46s    [25708] +16.46s starting {"node":"26.15.1","electron":null}
+  16.48s    [25708] +16.48s layer built {}
+  16.49s    [25708] +16.49s workflow body {"id":"g"}
+  16.50s    [25708] +16.50s sleeping {"id":"g","due":1798619674816}
+  16.50s    [25708] +16.50s awake {"id":"g"}
+  16.50s    [25708] +16.50s activity started {"id":"g","name":"last"}
+  16.50s    [25708] +16.50s activity ended {"id":"g","name":"last"}
+  16.50s    [25708] +16.50s workflow ended {"id":"g","result":"{\"value\":1} none"}
+  21.49s    [25708] +21.49s polled {"id":"g","result":"success {\"value\":1} none"}
+  21.49s    [25708] +21.49s actions done {}
+  21.49s    [25708] +21.49s closing {}
+  21.50s    [25708] +21.50s closed {}
+  21.50s    [25708] exited 0
+  21.50s  stopping took 0.0 s

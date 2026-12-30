@@ -1,0 +1,60 @@
+
+=== 5-twice
+   0.48s    [24834] +0.45s starting {"node":"26.15.1","electron":null}
+   0.53s    [24834] +0.53s layer built {}
+   0.55s    [24834] +0.55s executed {"id":"same","run":"35113ac32d835043f58770b4edefd778"}
+   0.57s    [24834] +0.56s executed {"id":"same","run":"35113ac32d835043f58770b4edefd778"}
+   0.57s    [24834] +0.56s actions done {}
+   0.57s    [24834] +0.57s workflow body {"id":"same"}
+   0.57s    [24834] +0.57s activity started {"id":"same","name":"first"}
+   0.57s    [24834] +0.57s activity ended {"id":"same","name":"first"}
+   0.58s    [24834] +0.58s activity started {"id":"same","name":"slow"}
+   0.59s  kill -9 24834
+   0.59s    [24834] exited SIGKILL
+   0.82s    [24884] +0.82s starting {"node":"26.15.1","electron":null}
+   0.84s    [24884] +0.84s layer built {}
+   0.85s    [24884] +0.85s executed {"id":"same","run":"35113ac32d835043f58770b4edefd778"}
+   0.86s    [24884] +0.86s workflow body {"id":"same"}
+   0.87s    [24884] +0.87s activity started {"id":"same","name":"slow"}
+   2.87s    [24884] +2.87s activity ended {"id":"same","name":"slow"}
+   2.88s    [24884] +2.88s activity started {"id":"same","name":"last"}
+   2.88s    [24884] +2.88s activity ended {"id":"same","name":"last"}
+   2.88s    [24884] +2.88s workflow ended {"id":"same","result":"{\"value\":1} none"}
+   5.86s    [24884] +5.86s executed {"id":"same","run":"35113ac32d835043f58770b4edefd778"}
+   8.87s    [24884] +8.87s polled {"id":"same","result":"success {\"value\":1} none"}
+   8.87s    [24884] +8.87s actions done {}
+   8.87s    [24884] +8.87s closing {}
+   8.89s    [24884] +8.89s closed {}
+   9.03s    [24884] exited 0
+   9.03s  stopping took 0.2 s
+   9.03s  --- everything of the finished run is deleted, then it is started again
+   9.59s    [25573] +9.59s starting {"node":"26.15.1","electron":null}
+   9.62s    [25573] +9.62s layer built {}
+   9.63s    [25573] +9.63s cleared run {"id":"same"}
+   9.63s    [25573] +9.63s polled {"id":"same","result":"nothing"}
+   9.64s    [25573] +9.64s executed {"id":"same","run":"35113ac32d835043f58770b4edefd778"}
+   9.65s    [25573] +9.65s workflow body {"id":"same"}
+   9.66s    [25573] +9.66s activity started {"id":"same","name":"first"}
+   9.66s    [25573] +9.66s activity ended {"id":"same","name":"first"}
+   9.67s    [25573] +9.67s activity started {"id":"same","name":"slow"}
+  11.67s    [25573] +11.67s activity ended {"id":"same","name":"slow"}
+  11.68s    [25573] +11.68s activity started {"id":"same","name":"last"}
+  11.68s    [25573] +11.68s activity ended {"id":"same","name":"last"}
+  11.68s    [25573] +11.68s workflow ended {"id":"same","result":"{\"value\":1} none"}
+  14.64s    [25573] +14.64s polled {"id":"same","result":"success {\"value\":1} none"}
+  14.64s    [25573] +14.64s cleared run {"id":"same"}
+  14.65s    [25573] +14.65s executed {"id":"same","run":"35113ac32d835043f58770b4edefd778"}
+  14.65s    [25573] +14.65s workflow body {"id":"same"}
+  14.65s    [25573] +14.65s activity started {"id":"same","name":"first"}
+  14.65s    [25573] +14.65s activity ended {"id":"same","name":"first"}
+  14.65s    [25573] +14.65s activity started {"id":"same","name":"slow"}
+  16.66s    [25573] +16.66s activity ended {"id":"same","name":"slow"}
+  16.66s    [25573] +16.66s activity started {"id":"same","name":"last"}
+  16.66s    [25573] +16.66s activity ended {"id":"same","name":"last"}
+  16.66s    [25573] +16.66s workflow ended {"id":"same","result":"{\"value\":1} none"}
+  19.65s    [25573] +19.65s polled {"id":"same","result":"success {\"value\":1} none"}
+  19.65s    [25573] +19.65s actions done {}
+  19.65s    [25573] +19.65s closing {}
+  19.66s    [25573] +19.66s closed {}
+  19.66s    [25573] exited 0
+  19.66s  stopping took 0.0 s

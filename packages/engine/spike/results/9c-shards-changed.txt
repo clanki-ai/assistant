@@ -1,0 +1,22 @@
+
+=== 9c-shards-changed
+   0.42s    [24840] +0.40s starting {"node":"26.15.1","electron":null}
+   0.47s    [24840] +0.47s layer built {}
+   0.49s    [24840] +0.48s executed {"id":"h","run":"f1bed9de5bd22aff95b164282ab036db"}
+   0.49s    [24840] +0.48s actions done {}
+   0.50s    [24840] +0.50s workflow body {"id":"h"}
+   0.51s    [24840] +0.51s activity started {"id":"h","name":"first"}
+   0.51s    [24840] +0.51s activity ended {"id":"h","name":"first"}
+   0.52s    [24840] +0.52s sleeping {"id":"h","due":1798619658867}
+   1.02s    [24840] +1.02s closing {}
+   1.03s    [24840] +1.03s closed {}
+   1.04s    [24840] exited 0
+   1.04s  stopping took 0.0 s
+   1.27s    [25223] +1.27s starting {"node":"26.15.1","electron":null}
+   1.28s    [25223] +1.28s layer built {}
+  11.29s    [25223] +11.29s sql {"rows":[{"shard_id":"default:19"}]}
+  11.29s    [25223] +11.29s actions done {}
+  11.29s    [25223] +11.29s closing {}
+  11.29s    [25223] +11.29s closed {}
+  11.30s    [25223] exited 0
+  11.30s  stopping took 0.0 s
