@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -23,15 +23,24 @@ const runtime = ManagedRuntime.make(testServices);
 export const runWithDb = <A, E>(effect: Effect.Effect<A, E, Db | EntityQueries>) =>
   runtime.runPromise(effect);
 
+/** The file of an empty database. All migrations take longer than most tests, so they run once. */
+let migrated: Buffer | undefined;
+
 export async function openTestDatabase() {
   const directory = mkdtempSync(join(tmpdir(), "clanki-test-"));
+  const file = join(directory, "test.db");
   const open = async () => {
-    const db = await initDatabase({ file: join(directory, "test.db"), migrationsFolder });
+    const db = await initDatabase({ file, migrationsFolder });
     // Each write would wait for the disk, and with it the whole process. In CI that can take seconds.
     await db.run(sql`PRAGMA synchronous = OFF`);
     return db;
   };
+  if (migrated) {
+    writeFileSync(file, migrated);
+  }
   const db = await open();
+  // Complete, because opening a database ends with emptying its write-ahead log.
+  migrated ??= readFileSync(file);
 
   return {
     db,
