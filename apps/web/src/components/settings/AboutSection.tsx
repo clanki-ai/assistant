@@ -1,7 +1,12 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
 
-import { desktopUpdateQuery, diskSpaceQuery, updateComputer } from "@clanki/client/data/account";
+import {
+  desktopUpdateQuery,
+  diskSpaceQuery,
+  lookForUpdateQuery,
+  updateComputer,
+} from "@clanki/client/data/account";
 import { appUpdateQuery, installAppUpdate } from "@clanki/client/data/desktop";
 import { describeDiskSpace } from "@clanki/client/disk-space";
 import { type Mutation, useMutation, useQuery } from "@clanki/client/react";
@@ -72,6 +77,7 @@ function DiskSpace() {
 function Versions() {
   const app = useQuery(isDesktopApp ? appUpdateQuery() : null);
   const server = useQuery(desktopUpdateQuery());
+  useQuery(lookForUpdateQuery());
   const updateApp = useMutation(installAppUpdate);
   const updateServer = useMutation(updateComputer);
   const isUpdating = updateServer.isPending;
@@ -127,6 +133,8 @@ function Version({
           <ItemDescription>
             {update.version ? (
               `Version ${update.version} is downloaded.`
+            ) : update.isLooking ? (
+              "Looking for a newer version…"
             ) : update.current ? (
               // Where the notes of every version are.
               <a href={RELEASES} target="_blank" rel="noopener noreferrer">

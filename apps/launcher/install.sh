@@ -46,7 +46,8 @@ main() {
   fi
 
   echo "Downloading Clanki…"
-  curl -fsSL -o "$temporary/$archive" "$address/$archive" &&
+  # One that stalls would keep the launcher from looking again.
+  curl -fsSL --speed-limit 1 --speed-time 60 -o "$temporary/$archive" "$address/$archive" &&
     curl -fsSL -o "$temporary/$archive.sha256" "$address/$archive.sha256" ||
     fail "The download failed. A version that just came out can take ten minutes to get its files."
   (

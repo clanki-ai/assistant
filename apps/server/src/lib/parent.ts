@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 
 import { getConfig } from "#/config/index.ts";
+import type { LookForUpdate } from "@clanki/contracts/api/desktop-update";
 import { AppError } from "@clanki/contracts/errors";
 import { parseOrNull } from "@clanki/contracts/parse";
 
@@ -27,7 +28,7 @@ class ParentSilent extends AppError {
 export type ParentError = ParentGone | ParentSilent;
 
 /** `@clanki/server-process` reads these. */
-export function tellParent(message: "migrating" | "migrated"): void {
+export function tellParent(message: "migrating" | "migrated" | LookForUpdate): void {
   if (getConfig().hasUpdates && process.connected) {
     process.send?.(message);
   }

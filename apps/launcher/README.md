@@ -12,15 +12,16 @@ Most versions share one Node, by hard links. A release therefore has two archive
 `install.sh` gets the one without Node when the version in use has the Node that it needs. Every version
 still has all its files, so deleting one never breaks another.
 
-The launcher looks for a new version every hour and downloads it with `install.sh --download`. For an
-update from the phone it stops the server, copies the database, and starts the new version. When that
-works it changes `current`. Otherwise it puts the copy back and starts the old version, as it also does
-after a power cut halfway. The launcher itself keeps running and only gets replaced at the next start of
-the service, so **a new server must work with the launchers of older versions**:
+The launcher looks for a new version every hour, and when an app opens Settings, About. It downloads
+that with `install.sh --download`. For an update from the phone it stops the server, copies the
+database, and starts the new version. When that works it changes `current`. Otherwise it puts the copy
+back and starts the old version, as it also does after a power cut halfway. The launcher itself keeps
+running and only gets replaced at the next start of the service, so **a new server must work with the
+launchers of older versions**:
 
 - `describeVersion` in `src/paths.ts` says which files they need, and where.
 - They read `clanki-server.json` of a release, which "Server release" writes.
-- The server tells them `migrating`, `migrated` and `ready`, and asks what is in
+- The server tells them `migrating`, `migrated` and `ready`, and sends what is in
   `packages/contracts/src/api/desktop-update.ts`.
 - They copy `data/clanki.db`. Whatever else a new version changes in the data folder stays changed.
 

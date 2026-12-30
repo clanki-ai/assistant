@@ -224,6 +224,10 @@ export const desktopUpdateApi = defineApi("/api/desktop-update", {
   /** Starts the app again with the update. */
   POST: endpoint({ data: Schema.NullOr(desktopUpdateSchema) }),
 });
+/** Looks for a newer version now. The answer comes before the result, with `isLooking`. */
+export const lookForUpdateApi = defineApi("/api/desktop-update/look", {
+  POST: endpoint({ data: Schema.NullOr(desktopUpdateSchema) }),
+});
 export const diskSpaceApi = defineApi("/api/disk-space", {
   GET: readEndpoint({ data: diskSpaceSchema, topics: "none" }),
 });

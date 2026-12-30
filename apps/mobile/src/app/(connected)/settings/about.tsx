@@ -4,7 +4,12 @@ import { createdAt, isEmbeddedLaunch, updateId, useUpdates } from "expo-updates"
 import { useState } from "react";
 import { ActivityIndicator, Alert, View } from "react-native";
 
-import { desktopUpdateQuery, diskSpaceQuery, updateComputer } from "@clanki/client/data/account";
+import {
+  desktopUpdateQuery,
+  diskSpaceQuery,
+  lookForUpdateQuery,
+  updateComputer,
+} from "@clanki/client/data/account";
 import { describeDiskSpace } from "@clanki/client/disk-space";
 import { Refused } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
@@ -85,6 +90,7 @@ function PhoneSection() {
 
 function ComputerSection() {
   const { data: update, error, ...version } = useScreenQuery(desktopUpdateQuery());
+  useScreenQuery(lookForUpdateQuery());
   const { data: space, error: spaceError, ...disk } = useScreenQuery(diskSpaceQuery());
   const install = useMutation(updateComputer);
 
@@ -148,13 +154,12 @@ function ComputerSection() {
         ) : null}
         {update ? (
           <RowGroup>
-            <InfoRow
-              title="Clanki"
-              detail={
-                update.current && !update.version && !update.hasFailed ? "Up to date" : undefined
-              }
-              value={update.current ?? "From source"}
-            />
+            <InfoRow title="Clanki" value={update.current ?? "From source"} />
+            {!update.current || update.version || update.hasFailed ? null : update.isLooking ? (
+              <InfoRow isLoading title="Looking for a newer version…" />
+            ) : (
+              <InfoRow title="Up to date" />
+            )}
             {update.version ? (
               <>
                 <InfoRow

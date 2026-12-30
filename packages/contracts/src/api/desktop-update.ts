@@ -13,6 +13,8 @@ export const desktopUpdateSchema = Schema.Struct({
   releasedAt: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** Whether the last update went back to `current`. Only a server without the desktop app can. */
   hasFailed: Schema.optionalKey(Schema.Boolean),
+  /** Whether it looks for a newer version now, or downloads one. Older launchers do not say. */
+  isLooking: Schema.optionalKey(Schema.Boolean),
 });
 export type DesktopUpdate = typeof desktopUpdateSchema.Type;
 
@@ -26,6 +28,10 @@ export const desktopUpdateRequestSchema = strictStruct({
   action: Schema.Literals(["check", "install"]),
 });
 export type DesktopUpdateRequest = typeof desktopUpdateRequestSchema.Type;
+
+/** Has no reply, because older launchers ignore it. */
+export const lookForUpdateSchema = strictStruct({ type: Schema.Literal("look-for-update") });
+export type LookForUpdate = typeof lookForUpdateSchema.Type;
 
 export const desktopUpdateReplySchema = Schema.Struct({
   type: Schema.Literal("update"),

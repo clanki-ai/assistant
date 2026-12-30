@@ -22,6 +22,7 @@ import {
   devicesQuery,
   disconnectFromAccount,
   diskSpaceQuery,
+  lookForUpdateQuery,
   removeDevice,
   signInToConnect,
   switchConnect,
@@ -153,6 +154,39 @@ const startUpdate = Effect.fnUntraced(function* (server: ReturnType<typeof fakeS
 });
 
 const wait = (duration: Duration.Input) => Effect.andThen(TestClock.adjust(duration), settle);
+
+const LOOK = "POST /api/desktop-update/look";
+const upToDate = { current: "1.0.0", version: null, notes: null };
+
+it.effect("shows a newer version as soon as the computer has it", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer(UPDATE, data(upToDate));
+    const update = yield* open(desktopUpdateQuery());
+    server.answer(LOOK, data({ ...upToDate, isLooking: true }));
+    server.answer(UPDATE, data({ ...upToDate, isLooking: true }));
+    yield* open(lookForUpdateQuery());
+    yield* wait("3 seconds");
+    expect(update.read().data).toMatchObject({ version: null, isLooking: true });
+
+    server.answer(UPDATE, data({ ...downloaded, isLooking: false }));
+    yield* wait("3 seconds");
+    expect(update.read().data).toMatchObject({ version: "1.1.0", isLooking: false });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("shows the version of a server that cannot look when asked", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer(UPDATE, data(upToDate));
+    server.answer(LOOK, refusal("not_found", 404));
+    const update = yield* open(desktopUpdateQuery());
+    const look = yield* open(lookForUpdateQuery());
+    yield* settle;
+    expect(look.read().error).toBeNull();
+    expect(update.read()).toMatchObject({ data: upToDate, error: null });
+  }).pipe(Effect.provide(services)),
+);
 
 it.effect("waits until the computer is back with the new version", () =>
   Effect.gen(function* () {
