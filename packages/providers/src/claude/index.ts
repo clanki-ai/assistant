@@ -91,6 +91,7 @@ function createToolServer(tools: readonly AgentTool[], turn: Turn) {
       _meta: { "anthropic/alwaysLoad": true },
     })),
   }));
+  const endingTools = new Set(tools.flatMap(({ name, endsTurn }) => (endsTurn ? [name] : [])));
   instance.server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
     const { _meta: meta } = params;
     const { text, isError } = await turn.gate.run({
@@ -98,7 +99,12 @@ function createToolServer(tools: readonly AgentTool[], turn: Turn) {
       name: params.name,
       args: params.arguments ?? {},
     });
-    return { content: [{ type: "text", text }], isError };
+    return {
+      content: [{ type: "text", text }],
+      isError,
+      // Otherwise Claude Code asks the model for a text that the user can see when it wrote none.
+      ...(endingTools.has(params.name) && !isError && { _meta: { "claude/endTurn": true } }),
+    };
   });
 
   return { type: "sdk" as const, name: SERVER_NAME, instance };

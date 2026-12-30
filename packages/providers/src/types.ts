@@ -44,6 +44,8 @@ export type AgentTool = {
    * input that was checked and prepared.
    */
   needsApproval: boolean | Effect.Effect<boolean> | ((input: unknown) => Effect.Effect<boolean>);
+  /** Once it worked, the answer is complete, also without any text. */
+  endsTurn?: boolean | undefined;
   /** Only to show and record it. */
   origin?: ToolOrigin | undefined;
   /**

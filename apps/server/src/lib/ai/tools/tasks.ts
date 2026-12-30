@@ -76,6 +76,7 @@ export const createTaskTools = <R>({
     description:
       "End your answer to a <task_report> without telling the user anything: they see nothing of this answer, also no text in it, and their phone stays quiet. Only for a report that holds nothing worth telling. Call it instead of writing. Refused when the user wrote something, or when you asked, offered or started something in this answer.",
     inputSchema: toToolInput(jsonRecordSchema),
+    endsTurn: true,
     run: staySilent,
   }),
 ];
