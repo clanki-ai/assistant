@@ -78,24 +78,20 @@ export function ClankiFace({ size, state }: ClankiFaceProps) {
             <circle r={4.4} fill={BROWN} />
             <circle cx={1.5} cy={-1.5} r={1.4} fill={CREAM} />
           </Around>
+          {/* The jaw opens below the smile, while what is above the smile shrinks to show the mouth. */}
+          <Around x={48.5} y={67} className="clanki-jaw">
+            <path d="M-7.6 0a8.76 8.76 0 0 0 15.2 0z" fill={BROWN} />
+          </Around>
+          <Around x={48.5} y={67} className="clanki-lip">
+            <path d="M-6.5 0a8.2 8.2 0 0 0 13 0z" fill={CREAM} />
+          </Around>
           <path
-            className="clanki-rest-mouth"
-            d="M40 67.6q4.25 -4.4 8.5 0t8.5 0"
+            d="M42 67a8.2 8.2 0 0 0 13 0"
             fill="none"
             stroke={BROWN}
             strokeWidth={2.6}
             strokeLinecap="round"
-            strokeLinejoin="round"
           />
-          <Around x={48.5} y={66.5} className="clanki-mouth">
-            <path
-              d="M-5 0h10a5 5 0 0 1-10 0z"
-              fill={BROWN}
-              stroke={BROWN}
-              strokeWidth={2}
-              strokeLinejoin="round"
-            />
-          </Around>
         </g>
       </Around>
     </svg>

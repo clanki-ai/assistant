@@ -172,30 +172,47 @@
   animation: clanki-glow 2.6s ease-in-out infinite alternate;
 }
 
-.clanki-mouth {
-  display: none;
+/* How much the face talks and rocks. The animations always run, because one that ends makes its part
+   jump back. These numbers fade them in and out instead. */
+@property --clanki-talking {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --clanki-rocking {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.clanki-face {
+  transition:
+    --clanki-talking 0.2s,
+    --clanki-rocking 0.3s;
 }
 
 /* The eye and the mouth alone are too small to see next to a line of text, so the whole head moves. */
+.clanki-head {
+  animation:
+    clanki-chat 0.3s ease-in-out infinite alternate,
+    clanki-rock 1.5s ease-in-out infinite alternate;
+}
+
+.clanki-jaw {
+  animation: clanki-open 0.2s ease-in-out infinite alternate;
+}
+
+.clanki-lip {
+  animation: clanki-flatten 0.2s ease-in-out infinite alternate;
+}
+
 .clanki-face[data-state="writing"] {
-  .clanki-head {
-    animation: clanki-chat 0.3s ease-in-out infinite alternate;
-  }
-
-  .clanki-rest-mouth {
-    display: none;
-  }
-
-  .clanki-mouth {
-    display: inline;
-    animation: clanki-talk 0.2s ease-in-out infinite alternate;
-  }
+  --clanki-talking: 1;
 }
 
 .clanki-face[data-state="thinking"] {
-  .clanki-head {
-    animation: clanki-rock 1.5s ease-in-out infinite alternate;
-  }
+  --clanki-rocking: 1;
 
   .clanki-pupil {
     animation: clanki-roll 1.1s linear infinite;
@@ -238,28 +255,37 @@
 
 @keyframes clanki-rock {
   from {
-    transform: rotate(-4deg);
+    transform: rotate(calc(var(--clanki-rocking) * -4deg));
   }
   to {
-    transform: rotate(6deg);
+    transform: rotate(calc(var(--clanki-rocking) * 6deg));
   }
 }
 
 @keyframes clanki-chat {
   from {
-    transform: rotate(-3deg);
+    rotate: calc(var(--clanki-talking) * -3deg);
   }
   to {
-    transform: rotate(3deg);
+    rotate: calc(var(--clanki-talking) * 3deg);
   }
 }
 
-@keyframes clanki-talk {
+@keyframes clanki-open {
   from {
-    transform: scaleY(0.3);
+    transform: scaleY(1);
   }
   to {
-    transform: scaleY(1.1);
+    transform: scaleY(calc(1 + var(--clanki-talking) * 0.75));
+  }
+}
+
+@keyframes clanki-flatten {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(calc(1 - var(--clanki-talking) * 0.75));
   }
 }
 
