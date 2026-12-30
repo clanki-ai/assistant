@@ -44,6 +44,7 @@ import type { ChatMessage } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { CurrentStep } from "./CurrentStep.tsx";
 import { ChatComposer } from "./ChatComposer.tsx";
@@ -510,11 +511,15 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
           </div>
         </div>
 
-        {!isAtEnd && hasMessages ? (
+        {hasMessages ? (
           <Button
             size="sm"
             variant="secondary"
-            className="absolute bottom-4 z-10 left-1/2 -translate-x-1/2 shadow-md"
+            inert={isAtEnd}
+            className={cn(
+              "absolute bottom-4 left-1/2 z-10 -translate-x-1/2 shadow-md transition-[opacity,translate,background-color] duration-150 ease-out",
+              isAtEnd && "translate-y-2 opacity-0 duration-120 motion-reduce:translate-y-0",
+            )}
             onClick={() => virtualizer.scrollToEnd()}
           >
             <ArrowDown className="size-4" aria-hidden />
