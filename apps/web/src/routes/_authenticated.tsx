@@ -1,6 +1,8 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
-import { checkSession } from "@clanki/client/data/session";
+import { preload } from "@clanki/client/cache";
+import { sessionQuery } from "@clanki/client/data/session";
+import { SessionEnded } from "@clanki/client/errors";
 import { ClientContext } from "@clanki/client/react";
 import { AppSidebar } from "#/components/AppSidebar.tsx";
 import { ErrorScreen } from "#/components/ErrorPage.tsx";
@@ -15,11 +17,12 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 export const Route = createFileRoute("/_authenticated")({
   validateSearch: parseSettingsSearch,
   beforeLoad: async () => {
-    const session = await client.run(checkSession);
-    if (!session) {
-      throw redirect({ to: "/connect" });
+    try {
+      // Runs for every page, which must not wait for the server each time. `SessionGuard` notices the end.
+      return { session: await client.run(preload(sessionQuery())) };
+    } catch (error) {
+      throw error instanceof SessionEnded ? redirect({ to: "/connect" }) : error;
     }
-    return { session };
   },
   component: AuthenticatedLayout,
   errorComponent: ErrorScreen,
