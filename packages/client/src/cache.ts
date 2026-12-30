@@ -604,6 +604,10 @@ export function defineQuery<Args extends readonly Argument[], A>(
 export const preload = <A>(query: Query<A>) =>
   Effect.flatMap(Cache, (cache) => query.find(cache).preload);
 
+/** What is loaded already. */
+export const peek = <A>(query: Query<A>) =>
+  Effect.map(Cache, (cache) => query.find(cache).getState().data);
+
 export const show = <A>(query: Query<A>, data: A) =>
   Effect.map(Cache, (cache) => query.find(cache).show(data));
 

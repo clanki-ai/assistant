@@ -78,9 +78,11 @@ export function ChatComposer({
       return;
     }
     setImageError(null);
-    onSend({ text: input.trim(), images: pendingImages.map(({ image }) => image) }, () => {
-      setInput("");
-      setPendingImages([]);
+    const text = input.trim();
+    onSend({ text, images: pendingImages.map(({ image }) => image) }, () => {
+      // It can seem to fail first, and then the user can have gone on writing.
+      setInput((current) => (current.trim() === text ? "" : current));
+      setPendingImages((current) => current.filter((image) => !pendingImages.includes(image)));
     });
   };
 
