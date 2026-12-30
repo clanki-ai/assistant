@@ -28,6 +28,7 @@ import {
 } from "@clanki/client/data/chats";
 import { withoutRepeat } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
+import { useOlderMessages } from "@clanki/client/older-messages";
 import { useSendMessage } from "@clanki/client/send-message";
 import { getRequestingTasks } from "@clanki/client/tasks";
 import { ChatMessage } from "#/components/chat-message.tsx";
@@ -129,6 +130,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
     isSending,
     error: sendError,
   } = useSendMessage({ chatId: chatId ?? undefined, chat });
+  const older = useOlderMessages(chat);
   useUnfinishedInput(draft.trim() !== "" || images.length > 0 || isSending);
 
   // `OngoingTasks` says so when these did not load.
@@ -273,6 +275,22 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
                 onTakeBack={takeBack.isPending ? null : handleTakeBack}
               />
             ) : null
+          }
+          onEndReached={older.loadMore}
+          onEndReachedThreshold={1}
+          // At the top, because the list is upside down. Nothing while it is empty, or iOS would keep it in
+          // view when the first messages arrive, and not the end.
+          ListFooterComponent={
+            older.isLoading ? (
+              <ActivityIndicator accessibilityLabel="Loading" />
+            ) : older.error ? (
+              <LoadError
+                title="Could not load older messages"
+                error={older.error}
+                isRetrying={false}
+                onRetry={older.retry}
+              />
+            ) : undefined
           }
           // Keeps the place of a user who reads back, by a row that is before the last message, because the
           // answer itself grows. At the end it holds the end. Never undefined: once it is set again, iOS

@@ -16,6 +16,7 @@
     "./limits": "./src/limits.ts",
     "./member-status": "./src/member-status.ts",
     "./message-items": "./src/message-items.ts",
+    "./older-messages": "./src/older-messages.ts",
     "./pairing-link": "./src/pairing-link.ts",
     "./platform": "./src/platform.ts",
     "./questions": "./src/questions.ts",

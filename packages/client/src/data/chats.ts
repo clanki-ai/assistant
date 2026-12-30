@@ -20,6 +20,7 @@ import {
 } from "@clanki/contracts/api/endpoints";
 import { buildRequest } from "@clanki/contracts/api/contract";
 import { canAnswer, type QuestionReply } from "@clanki/contracts/chats/questions";
+import { withoutSilence } from "@clanki/contracts/chats/silence";
 import { START_TASK_TOOL, startTaskSchema } from "@clanki/contracts/chats/tasks";
 import { getPageHost, READ_PAGE_TOOL, readPageSchema } from "@clanki/contracts/chats/read-page";
 import { getOwnToolLabel } from "@clanki/contracts/chats/tool-labels";
@@ -188,28 +189,53 @@ const withoutMessage = (chat: Chat, messageId: number): Chat => ({
   messages: chat.messages.filter(({ id }) => id !== messageId),
 });
 
+const canStillChange = ({ status, parts }: ChatMessage) =>
+  status === "running" ||
+  status === "waiting" ||
+  parts.some((part) => part.type === "question" && canAnswer(part));
+
 /**
  * The last message of those that stay as they are, so that the server can leave them out. A late answer
  * still changes an open question.
  */
-function getSettledId({ messages }: Chat): number | undefined {
-  const next = messages.findIndex(
-    ({ status, parts }) =>
-      status === "running" ||
-      status === "waiting" ||
-      parts.some((part) => part.type === "question" && canAnswer(part)),
-  );
-  return (next === -1 ? messages : messages.slice(0, next)).at(-1)?.id;
+function getSettledId({ messages, hasOlder }: Chat): number | undefined {
+  const next = messages.findIndex(canStillChange);
+  const settled = (next === -1 ? messages : messages.slice(0, next)).at(-1);
+  const [first] = messages;
+  // Otherwise the server would send all of the older ones.
+  return settled?.id ?? (hasOlder && first ? first.id - 1 : undefined);
 }
 
 /** A server from before `after` sends all messages, so those can be there twice. */
-const addOlder = (chat: Chat, { messages }: Chat, after: number): Chat => ({
+const addOlder = (chat: Chat, { messages, hasOlder = false }: Chat, after: number): Chat => ({
   ...chat,
+  hasOlder,
   messages: [
     ...messages.filter(({ id }) => id <= after),
     ...chat.messages.filter(({ id }) => id > after),
   ],
 });
+
+const PAGE_SIZE = 50;
+
+/** Keeps the older messages that the user has scrolled back to. */
+function addToLoaded(loaded: Chat | undefined, page: Chat): Chat {
+  const [first] = page.messages;
+  if (!loaded || !page.hasOlder || !first) {
+    return page;
+  }
+  const older = loaded.messages.filter(({ id }) => id < first.id);
+  // Otherwise there can be messages in between that this app never got.
+  const isConnected = loaded.messages.some(({ id }) => id >= first.id);
+  return isConnected && older.length > 0
+    ? { ...page, messages: [...older, ...page.messages], hasOlder: loaded.hasOlder ?? false }
+    : page;
+}
+
+const keepLatest = (chat: Chat): Chat =>
+  chat.messages.length > PAGE_SIZE
+    ? { ...chat, messages: chat.messages.slice(-PAGE_SIZE), hasOlder: true }
+    : chat;
 
 function applyStreamEvent(chat: Chat, event: ChatStreamEvent): Chat {
   if (event.type === "chat") {
@@ -231,7 +257,15 @@ function applyStreamEvent(chat: Chat, event: ChatStreamEvent): Chat {
 }
 
 export const chatQuery = defineQuery((chatId: string) => ({
-  load: request(chatApi, "GET", { params: { chatId } }),
+  load: (loaded: Chat | undefined) =>
+    request(chatApi, "GET", {
+      params: { chatId },
+      query: {
+        last: String(PAGE_SIZE),
+        // It can have changed on another device, and then the server does not know to include it.
+        from: loaded?.messages.find(canStillChange)?.id.toString(),
+      },
+    }).pipe(Effect.map((page) => addToLoaded(loaded, page))),
   staleAfter: 0,
   live: {
     isNeeded: isRunning,
@@ -247,8 +281,33 @@ export const chatQuery = defineQuery((chatId: string) => ({
         );
       }),
   },
-  saved: { name: "chat", schema: chatApi.endpoints.GET.data },
+  saved: { name: "chat", schema: chatApi.endpoints.GET.data, shorten: keepLatest },
 }));
+
+/** Goes on until there is something to see, because the assistant can have stayed silent for a while. */
+export const loadOlderMessages = Effect.fnUntraced(function* (chatId: string) {
+  const [first] = (yield* preload(chatQuery(chatId))).messages;
+  if (!first) {
+    return;
+  }
+  const older: ChatMessage[] = [];
+  let hasOlder = true;
+  while (hasOlder && withoutSilence(older).length === 0) {
+    const before = String((older[0] ?? first).id);
+    const page = yield* request(chatMessagesApi, "GET", {
+      params: { chatId },
+      query: { before, last: String(PAGE_SIZE) },
+    });
+    older.unshift(...page.messages);
+    ({ hasOlder } = page);
+  }
+  yield* update(chatQuery(chatId), (chat) =>
+    // A load can have begun again at the latest messages meanwhile.
+    chat.messages[0]?.id === first.id
+      ? { ...chat, messages: [...older, ...chat.messages], hasOlder }
+      : chat,
+  );
+});
 
 export const reloadChat = (chatId: string) => reload(chatQuery(chatId));
 

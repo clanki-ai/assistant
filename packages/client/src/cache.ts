@@ -68,6 +68,8 @@ export type QueryOptions<A> = {
     /** No other query may have it. */
     readonly name: string;
     readonly schema: Schema.Codec<A, unknown>;
+    /** What to keep of data that can grow without end. */
+    readonly shorten?: (data: A) => A;
   };
 };
 
@@ -258,7 +260,9 @@ function makeEntry<A>(
     if (saved && base !== undefined && base !== lastSaved) {
       const store = yield* SavedAnswers;
       lastSaved = base;
-      const answer = yield* Effect.orDie(Schema.encodeEffect(saved.schema)(base));
+      const answer = yield* Effect.orDie(
+        Schema.encodeEffect(saved.schema)(saved.shorten?.(base) ?? base),
+      );
       yield* store.write(savedKey, answer);
     }
   });
