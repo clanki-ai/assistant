@@ -3,11 +3,12 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { aiSettingsApi } from "@clanki/contracts/api/endpoints";
 
-import { requireModelChoice } from "#/lib/ai/service.ts";
-import { chooseModelForNewChats, loadAiSettings } from "#/lib/ai/settings.ts";
+import { untilStopped } from "#/lib/ai/requests.ts";
+import { findModelForNewThread, requireModelChoice } from "#/lib/ai/service.ts";
+import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 
 export const aiSettingsRoute = defineRoute(aiSettingsApi, {
-  GET: () => loadAiSettings,
+  GET: () => Effect.map(untilStopped(findModelForNewThread), (chat) => ({ chat })),
   PATCH: ({ readBody }) =>
     Effect.gen(function* () {
       const { chat } = yield* readBody();

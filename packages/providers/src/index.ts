@@ -31,6 +31,7 @@ type ProviderOptions = {
   onError?: (error: unknown) => void;
 };
 
+/** In the order in which Clanki prefers them, while the owner has not chosen one. */
 const PROVIDERS = {
   claude: ({ dataDirectory }) => createClaudeProvider({ dataDirectory: join(dataDirectory, "ai") }),
   grok: ({ dataDirectory, clankiHome }) =>
