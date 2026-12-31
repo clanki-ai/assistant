@@ -1,7 +1,7 @@
 import PostalMime, { type Email } from "postal-mime";
 
 import type { MailMessage, MailSource, MessagePart } from "./connection.ts";
-import { previewHtml } from "./html-text.ts";
+import { readHtml } from "./readable-text.ts";
 
 /** Nobody writes these by hand, so what exceeds them is there to cause trouble. */
 const MAX_PARTS = 1_000;
@@ -79,15 +79,17 @@ function makeSnippet(text: string): string | null {
 function makeRow(
   { subject, from }: Pick<Email, "subject" | "from">,
   receivedAt: Date,
-  bodyText: string | null,
+  plainText: string | null,
   bodyHtml: string | null,
 ) {
+  // Some senders add a part for plain text, and leave it blank.
+  const text = plainText?.trim() ? plainText : readHtml(bodyHtml ?? "");
   const address = (from?.address ?? from?.group.at(0)?.address)?.trim().toLowerCase();
   return {
     subject: emptyToNull(subject?.trim().slice(0, MAX_SUBJECT_LENGTH)) ?? "(no subject)",
     sender_email: emptyToNull(address?.slice(0, MAX_ADDRESS_LENGTH)) ?? "unknown@invalid",
-    snippet: makeSnippet(bodyText ?? previewHtml(bodyHtml ?? "", 20 * SNIPPET_LENGTH)),
-    body_text: bodyText,
+    snippet: makeSnippet(text),
+    body_text: emptyToNull(text),
     body_html: bodyHtml,
     received_at: receivedAt.getTime(),
   };
@@ -117,5 +119,11 @@ export async function sourceToEmailRow({ source, receivedAt }: MailSource): Prom
   const email = await PostalMime.parse(source, SOURCE_LIMITS).catch((error: unknown) => {
     throw new RefusedMessageError("The message has too many parts", { cause: error });
   });
-  return makeRow(email, receivedAt, emptyToNull(email.text), emptyToNull(email.html));
+  const headers = source.toString("latin1");
+  const isOnlyHtml =
+    /^content-type:\s*text\/html/im.test(headers) &&
+    !/^content-type:\s*text\/plain/im.test(headers);
+  // The parser makes the one that is missing from the other, but without what `readHtml()` does.
+  const text = isOnlyHtml ? null : emptyToNull(email.text);
+  return makeRow(email, receivedAt, text, emptyToNull(email.html));
 }

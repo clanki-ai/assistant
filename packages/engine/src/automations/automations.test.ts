@@ -375,7 +375,9 @@ describe("buildAgentContextPrompt", () => {
 
       expect(prompt).toContain("## trigger.row");
       expect(prompt).toContain('"subject": "Parcel update"');
-      expect(prompt).toContain(`${"x".repeat(8_000)}…`);
+      expect(prompt).toContain(
+        `"${"x".repeat(8_000)}… [Cut off here: 1000 more characters are not shown]"`,
+      );
       expect(prompt).toContain("## steps.classify");
       expect(prompt).toContain('"tracking_code": "1Z999"');
     }).pipe(Effect.provide(testServices)),

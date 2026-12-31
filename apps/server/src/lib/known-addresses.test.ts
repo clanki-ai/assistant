@@ -78,6 +78,12 @@ it("knows an address in a row, also in the HTML of a mail", async () => {
   expect(await isKnown(PARCEL)).toBe(true);
 });
 
+it("knows an address in the text that is made from the HTML of a mail", async () => {
+  await receiveMail(`Track your parcel (${PARCEL})`);
+  expect(await isKnown(PARCEL)).toBe(true);
+  expect(await isKnown(PARCEL.slice(0, -1))).toBe(false);
+});
+
 it("does not know an address that the AI changed or cut off", async () => {
   await say("user", PARCEL);
   await receiveMail(`<a href="${PARCEL}">Track</a>`);

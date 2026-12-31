@@ -2,7 +2,7 @@ import type { IntegrationContract } from "./types.ts";
 
 export const gmailContract: IntegrationContract = {
   type: "gmail",
-  version: 5,
+  version: 6,
   table: {
     name: "email",
     description: "Mail from the connected mailbox, as of the last sync. One row for each message.",
@@ -24,13 +24,15 @@ export const gmailContract: IntegrationContract = {
         name: "body_text",
         type: "text",
         required: false,
-        description: "The message as plain text. Empty when the sender sent only HTML",
+        description:
+          "The message as plain text. When the sender sent only HTML, Clanki made it from that, with the address of each link in brackets after its text",
       },
       {
         name: "body_html",
         type: "text",
         required: false,
-        description: "The message as HTML, often very long. Use body_text when it is not empty",
+        description:
+          "The message as HTML, often very long and mostly layout. Use body_text to read it",
       },
       {
         name: "received_at",
