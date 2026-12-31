@@ -94,6 +94,10 @@ export const timeZoneApi = defineApi("/api/time-zone", {
   GET: readEndpoint({ data: timeZoneSchema, topics: () => [topics.timeZone] }),
   PUT: endpoint({ body: chooseTimeZoneSchema, data: timeZoneSchema }),
 });
+/** The names that the server knows, which only change with its version of Node. */
+export const timeZoneChoicesApi = defineApi("/api/time-zone/choices", {
+  GET: readEndpoint({ data: Schema.Array(Schema.String), topics: "none" }),
+});
 /** Of the vendor. */
 export const modelsApi = defineApi("/api/ai-provider/$provider/models", {
   GET: readEndpoint({ data: modelsSchema, topics: "none" }),

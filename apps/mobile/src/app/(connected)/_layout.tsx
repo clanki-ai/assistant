@@ -80,6 +80,7 @@ function OwnerScreens() {
           <Stack.Screen name="settings/sharing/index" options={{ title: "Sharing" }} />
           <Stack.Screen name="settings/sharing/[spaceId]" options={{ title: "" }} />
           <Stack.Screen name="settings/notes" options={{ title: "Notes" }} />
+          <Stack.Screen name="settings/time-zone" options={{ title: "Time zone" }} />
           <Stack.Screen name="settings/notifications" options={{ title: "Notifications" }} />
           <Stack.Screen name="settings/devices" options={{ title: "Devices with access" }} />
           {about}
@@ -112,6 +113,7 @@ function GuestScreens() {
         <Stack.Screen name="settings/sharing/index" />
         <Stack.Screen name="settings/sharing/[spaceId]" />
         <Stack.Screen name="settings/notes" />
+        <Stack.Screen name="settings/time-zone" />
         <Stack.Screen name="settings/notifications" />
         <Stack.Screen name="settings/devices" />
       </Stack.Protected>

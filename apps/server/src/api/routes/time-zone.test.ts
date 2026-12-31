@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { runEffect, stopServices } from "#/lib/services.ts";
@@ -8,9 +9,10 @@ import { applyTimeZone } from "#/lib/time-zone.ts";
 import { callApi } from "#/test/api.ts";
 import { setUpTestHome } from "#/test/home.ts";
 import { testSession } from "#/test/session.ts";
+import { timeZoneNameSchema } from "@clanki/contracts/api/time-zone";
 import { setUpTestDatabase } from "@clanki/db/testing";
 
-import { timeZoneRoute } from "./time-zone.ts";
+import { timeZoneChoicesRoute, timeZoneRoute } from "./time-zone.ts";
 
 vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -51,4 +53,11 @@ it.each(["Mars/Olympus", "+02:00", ""])("refuses %j and keeps the one before", a
   expect((await choose(name)).status).toBe(400);
   expect(getHour()).toBe(20);
   expect(readFileSync(settingsFile, "utf8")).toContain("Asia/Tokyo");
+});
+
+it("offers only time zones that it accepts", async () => {
+  const { data } = Schema.decodeUnknownSync(
+    Schema.Struct({ data: Schema.Array(timeZoneNameSchema) }),
+  )(await (await callApi(timeZoneChoicesRoute, "GET")).json());
+  expect(data).toStrictEqual(expect.arrayContaining(["Europe/Amsterdam", "UTC"]));
 });

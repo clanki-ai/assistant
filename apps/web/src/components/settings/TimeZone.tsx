@@ -1,7 +1,13 @@
 import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { chooseTimeZone, timeZoneQuery } from "@clanki/client/data/time-zone";
+import {
+  chooseTimeZone,
+  describeTimeZone,
+  getTimeZoneLabel,
+  timeZoneChoicesQuery,
+  timeZoneQuery,
+} from "@clanki/client/data/time-zone";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
@@ -16,13 +22,14 @@ import {
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-const AUTOMATIC = "Automatic";
-const zones = [AUTOMATIC, ...new Set([...Intl.supportedValuesOf("timeZone"), "UTC"])];
+/** The list needs a text for each choice. */
+const AUTOMATIC = "automatic";
 
-const toLabel = (zone: string) => zone.replaceAll("_", " ");
+const toLabel = (zone: string) => getTimeZoneLabel(zone === AUTOMATIC ? null : zone);
 
 export function TimeZone() {
   const { data: timeZone, error } = useQuery(timeZoneQuery());
+  const { data: choices, error: choicesError } = useQuery(timeZoneChoicesQuery());
   const choose = useMutation(chooseTimeZone);
   const [isOpen, setIsOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
@@ -32,19 +39,19 @@ export function TimeZone() {
       title="Date and time"
       problem={
         <ErrorAlert
-          title={timeZone ? "Could not refresh the time zone" : "Could not load the time zone"}
-          error={error}
+          title={
+            timeZone && choices ? "Could not refresh the time zone" : "Could not load the time zone"
+          }
+          error={error ?? choicesError}
         />
       }
     >
-      {timeZone ? (
+      {timeZone && choices ? (
         <Item>
           <ItemContent>
             <ItemTitle>Time zone</ItemTitle>
             <ItemDescription className="line-clamp-none">
-              {timeZone.chosen === null
-                ? `That of the computer that runs Clanki: ${toLabel(timeZone.automatic)}.`
-                : "For your tasks, your calendar and the web pages that Clanki reads."}
+              {describeTimeZone(timeZone)}
             </ItemDescription>
             <ErrorAlert title="Could not change the time zone" error={choose.error} />
           </ItemContent>
@@ -55,11 +62,11 @@ export function TimeZone() {
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label={`Time zone: ${toLabel(timeZone.chosen ?? AUTOMATIC)}`}
+                    aria-label={`Time zone: ${getTimeZoneLabel(timeZone.chosen)}`}
                   />
                 }
               >
-                {toLabel(timeZone.chosen ?? AUTOMATIC)}
+                {getTimeZoneLabel(timeZone.chosen)}
                 <ChevronDown className="size-3.5" aria-hidden />
               </PopoverTrigger>
               <PopoverContent
@@ -73,7 +80,7 @@ export function TimeZone() {
                   inline
                   open
                   autoHighlight
-                  items={zones}
+                  items={[AUTOMATIC, ...choices]}
                   value={timeZone.chosen ?? AUTOMATIC}
                   itemToStringLabel={toLabel}
                   onValueChange={(zone) => {

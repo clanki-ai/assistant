@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 
-import { timeZoneApi } from "@clanki/contracts/api/endpoints";
+import { timeZoneApi, timeZoneChoicesApi } from "@clanki/contracts/api/endpoints";
 
 import { defineQuery, optimistic, preload } from "../cache.ts";
 import { request } from "../request.ts";
@@ -9,6 +9,22 @@ export const timeZoneQuery = defineQuery(() => ({
   load: request(timeZoneApi, "GET"),
   saved: { name: "time-zone", schema: timeZoneApi.endpoints.GET.data },
 }));
+
+export const timeZoneChoicesQuery = defineQuery(() => ({
+  load: request(timeZoneChoicesApi, "GET"),
+}));
+
+/** Null follows the computer that runs Clanki. */
+export const getTimeZoneLabel = (zone: string | null) => zone?.replaceAll("_", " ") ?? "Automatic";
+
+/** What the choice means. */
+export const describeTimeZone = ({
+  chosen,
+  automatic,
+}: typeof timeZoneApi.endpoints.GET.data.Type) =>
+  chosen === null
+    ? `That of the computer that runs Clanki: ${getTimeZoneLabel(automatic)}.`
+    : "For your tasks, your calendar and the web pages that Clanki reads.";
 
 /** Without it times are in the time zone of this device, so a failure stops nothing. */
 export const preloadTimeZone = preload(timeZoneQuery()).pipe(
