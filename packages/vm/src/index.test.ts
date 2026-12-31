@@ -37,12 +37,12 @@ it.effect("starts one VM for everything that needs it, and stops it once idle", 
     );
     yield* TestClock.adjust("2 seconds");
     yield* Fiber.join(both);
-    yield* TestClock.adjust("4 minutes");
+    yield* TestClock.adjust("20 seconds");
     yield* run("c");
-    yield* TestClock.adjust("4 minutes");
+    yield* TestClock.adjust("20 seconds");
     expect(seen).toStrictEqual({ started: 1, stopped: 0 });
 
-    yield* TestClock.adjust("1 minute");
+    yield* TestClock.adjust("10 seconds");
     expect(seen).toStrictEqual({ started: 1, stopped: 1 });
   }).pipe(Effect.provide(layer));
 });
