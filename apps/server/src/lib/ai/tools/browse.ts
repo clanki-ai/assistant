@@ -70,7 +70,7 @@ export const createBrowseTools = Effect.fnUntraced(function* (userId: string, ch
       description: `Open a web page in a browser that stays open, to use it with ${CLICK_TOOL}, ${FILL_TOOL} and ${PRESS_KEY_TOOL}. When you only want to read a page, use read_page. The browser has no sign-in anywhere, and the first time it can take a few minutes, because Clanki then downloads it.
 
 - address: the whole address, exactly as you found it. The user has to approve an address that you made up or changed, because the website sees all of it.
-- You get the page as text, with a line for each element: its number, [i] when it can surely be used, its role, its label in quotes, and the value of a field. The other tools take that number. A field or button without [i] often works too.
+- You get the page as text, with a line for each element: its number, [i] when it is a control that can be used, its role, its label in quotes, the value of a field, and its state, such as [checked] or [disabled]. The other tools take that number.
 - You see one page at a time: opening another leaves this one, with all that was filled in. The browser closes when it is not used for 5 minutes, and then you have to open the page again.
 - The page does not show what is in a frame of another page, nor a PDF. isCutOff says that there was more text, which you cannot reach. A website can open in English.`,
       inputSchema: toToolInput(readPageSchema),
@@ -102,9 +102,11 @@ export const createBrowseTools = Effect.fnUntraced(function* (userId: string, ch
     }),
     definePlannedTool({
       name: CLICK_TOOL,
-      description: `Click on one element of the open page, such as a button, a link, a checkbox or a radio button. You get the page as it is after that. The user approves each website once.
+      description: `Click on one element of the open page, such as a button, a link, a checkbox, a radio button or a plain text. You get the page as it is after that, and hasChanged says whether anything on it is different now. The user approves each website once.
 
 - element: its number in the page that you got last.
+- When a click on a row changes nothing, click on the text in it that says what to do, such as "Choose".
+- A page often asks about cookies first. Refuse what is not necessary, because until then this can cover the rest.
 - A link that opens a new window opens in this browser instead. When the page asks "are you sure?" in a window of the browser, the answer is always no.`,
       inputSchema: toToolInput(clickSchema),
       prepare: ({ element }) => Effect.map(inspect(element), (target) => ({ target })),
@@ -121,7 +123,8 @@ export const createBrowseTools = Effect.fnUntraced(function* (userId: string, ch
       description: `Fill in one or more fields of the open page. This replaces what is in them, and sends nothing yet, although a website can see what is typed. You get the page as it is after that. The user approves each call and sees every field with its text, so give all fields that you can fill in at once.
 
 - element: the number of the field in the page that you got last. value: the whole text for it.
-- For a dropdown (combobox), value is one of the texts in options=[…], exactly as it is there. The label has the names that a visitor sees, in the same order. Any other value empties the choice.
+- For a dropdown (combobox), value is one of the texts in options=[…], exactly as it is there.
+- A date is always written as 2026-01-31, a time as 14:30.
 - A checkbox or a radio button needs ${CLICK_TOOL} instead.
 - Look at the values in the page that you get, because a website can change or refuse them.`,
       inputSchema: toToolInput(fillSchema),
@@ -151,7 +154,7 @@ export const createBrowseTools = Effect.fnUntraced(function* (userId: string, ch
     }),
     definePlannedTool({
       name: PRESS_KEY_TOOL,
-      description: `Press one key in an element of the open page, such as Enter in a search field without a button, or an arrow in a list. It cannot type text: use ${FILL_TOOL} for that. You get the page as it is after that. The user approves each website once.
+      description: `Press one key in an element of the open page, such as Enter in a search field without a button, or an arrow in a list. It cannot type text: use ${FILL_TOOL} for that. You get the page as it is after that, with hasChanged as for ${CLICK_TOOL}. The user approves each website once.
 
 - element: its number in the page that you got last.`,
       inputSchema: toToolInput(pressKeySchema),

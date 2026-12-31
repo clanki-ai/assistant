@@ -52,7 +52,7 @@ const act = (key: string, targets: readonly Target[], action: string) =>
       }
     }
     actions.push(action);
-    return yield* readPage(key);
+    return { ...(yield* readPage(key)), hasChanged: true };
   });
 
 const browsers: Browsers["Service"] = {
