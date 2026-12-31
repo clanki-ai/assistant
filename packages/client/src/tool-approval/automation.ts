@@ -30,6 +30,8 @@ export type ApprovalStep = {
   number: number | null;
   title: Inline;
   blocks: ApprovalBlock[];
+  /** Whether it sends data to others or acts there, which the user must see before approving. */
+  isOutside: boolean;
   change?: ApprovalChange;
 };
 
@@ -643,19 +645,6 @@ const getScope = (
   servers,
 });
 
-/** The steps that send data to others or act there, which the user must see before approving. */
-export function describeOutsideSteps(
-  definition: AutomationDefinition,
-  servers: readonly KnownServer[],
-): Inline[] {
-  const scope = getScope(definition, servers);
-  return definition.steps.flatMap((step, index) =>
-    step.type === "webhook" || step.type === "call_tool"
-      ? [describeStep(step, index, scope).title]
-      : [],
-  );
-}
-
 export function describeDefinition(
   definition: AutomationDefinition,
   servers: readonly KnownServer[],
@@ -668,6 +657,7 @@ export function describeDefinition(
       number: null,
       title: ["Starts ", ...describeTrigger(trigger)],
       blocks: trigger.type === "schedule" ? [] : describeFilters(trigger.filter),
+      isOutside: false,
     },
     ...(forEach
       ? [
@@ -676,6 +666,7 @@ export function describeDefinition(
             number: null,
             title: ["Runs once for each ", tableOf(forEach.entity)],
             blocks: describeFilters(forEach.filter),
+            isOutside: false,
           },
         ]
       : []),
@@ -686,6 +677,7 @@ export function describeDefinition(
         number: index + 1,
         title,
         blocks: [...(step.when ? [describeCondition(step.when, scope)] : []), ...blocks],
+        isOutside: step.type === "webhook" || step.type === "call_tool",
       };
     }),
   ];
