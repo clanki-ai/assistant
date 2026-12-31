@@ -12,6 +12,7 @@ import { notesQuery } from "@clanki/client/data/notes";
 import { notificationsQuery } from "@clanki/client/data/notifications";
 import { leaveSession, sessionQuery, signOut } from "@clanki/client/data/session";
 import { spacesQuery } from "@clanki/client/data/spaces";
+import { getTimeZoneLabel, timeZoneQuery } from "@clanki/client/data/time-zone";
 import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
@@ -40,6 +41,7 @@ export default function SettingsScreen() {
   const isConnected = info !== undefined && !error;
 
   const notes = useScreenQuery(notesQuery());
+  const timeZone = useScreenQuery(timeZoneQuery());
   const notifications = useScreenQuery(notificationsQuery());
   const devices = useScreenQuery(devicesQuery());
   const spaces = useScreenQuery(spacesQuery());
@@ -104,6 +106,13 @@ export default function SettingsScreen() {
             title="Notes"
             {...describe(notes, ({ length }) => describeCount(length))}
             onPress={() => router.push("/settings/notes")}
+          />
+          <ActionRow
+            isLink
+            icon="clock"
+            title="Time zone"
+            {...describe(timeZone, ({ chosen }) => getTimeZoneLabel(chosen))}
+            onPress={() => router.push("/settings/time-zone")}
           />
         </RowGroup>
       </Section>

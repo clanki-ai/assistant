@@ -30,6 +30,9 @@ export const loadTimeZone = Effect.map(loadSettings, ({ timeZone: chosen }) => (
   automatic: chosen === null ? getTimeZone() : own.name,
 }));
 
+/** For every app, because that of a phone may not know them. */
+export const listTimeZones = () => [...new Set([...Intl.supportedValuesOf("timeZone"), "UTC"])];
+
 export const applyTimeZone = Effect.map(loadSettings, ({ timeZone }) => apply(timeZone));
 
 export const chooseTimeZone = (timeZone: string | null) =>

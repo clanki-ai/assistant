@@ -1,10 +1,10 @@
 import * as Effect from "effect/Effect";
 
 import { defineRoute } from "#/api/route.ts";
-import { timeZoneApi } from "@clanki/contracts/api/endpoints";
+import { timeZoneApi, timeZoneChoicesApi } from "@clanki/contracts/api/endpoints";
 import { startIcloud } from "@clanki/integrations";
 
-import { chooseTimeZone, loadTimeZone } from "#/lib/time-zone.ts";
+import { chooseTimeZone, listTimeZones, loadTimeZone } from "#/lib/time-zone.ts";
 
 export const timeZoneRoute = defineRoute(timeZoneApi, {
   GET: () => loadTimeZone,
@@ -16,4 +16,8 @@ export const timeZoneRoute = defineRoute(timeZoneApi, {
       yield* startIcloud;
       return yield* loadTimeZone;
     }),
+});
+
+export const timeZoneChoicesRoute = defineRoute(timeZoneChoicesApi, {
+  GET: () => Effect.sync(listTimeZones),
 });

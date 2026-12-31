@@ -200,6 +200,8 @@ type ActionRowProps = RowContent & {
   isLink?: boolean;
   /** Whether it opens a menu, from which the user chooses the value. */
   isChoice?: boolean;
+  /** Whether this is the one in use, in a list to choose from. */
+  isChosen?: boolean;
   isDestructive?: boolean;
   detailLines?: number;
   isDisabled?: boolean;
@@ -217,6 +219,7 @@ export function ActionRow({
   attention,
   isLink = false,
   isChoice = false,
+  isChosen,
   isDestructive = false,
   detailLines,
   isDisabled = false,
@@ -229,6 +232,7 @@ export function ActionRow({
       accessibilityLabel={[title, detail, isLoading ? "Loading" : value, attention]
         .filter(Boolean)
         .join(", ")}
+      accessibilityState={{ selected: isChosen }}
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -264,6 +268,9 @@ export function ActionRow({
       ) : null}
       {isLoading ? <ActivityIndicator /> : null}
       {attention === undefined ? null : <AttentionDot />}
+      {isChosen ? (
+        <SymbolView name="checkmark" size={16} weight="semibold" tintColor={colors.link} />
+      ) : null}
       {isLink || isChoice ? <Chevron isChoice={isChoice} /> : null}
     </Pressable>
   );
