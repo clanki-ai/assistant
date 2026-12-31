@@ -1,5 +1,8 @@
 import * as Data from "effect/Data";
 
+/** For something that only a newer server can do. The app of a phone can be updated first. */
+export const UPDATE_SERVER = "Update Clanki on the computer that runs it first.";
+
 /** The only error that trying again can fix. */
 export class Unreachable extends Data.TaggedError("Unreachable")<{
   readonly message: string;

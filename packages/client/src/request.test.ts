@@ -49,6 +49,11 @@ describe("request", () => {
 
   it.effect.each([
     ["what the server says", refusal("gone", 404), { _tag: "Refused", code: "gone" }],
+    [
+      "what to do about an older server",
+      refusal("not_found", 404),
+      { _tag: "Refused", message: "Update Clanki on the computer that runs it first." },
+    ],
     ["data of another shape", data([{ seenAt: 1 }]), { _tag: "Unreadable" }],
     ["a proxy that finds no server", () => new Response("<h1>", { status: 502 }), gone],
     ["portless that finds no server", () => Response.json({ error: "" }, { status: 404 }), gone],

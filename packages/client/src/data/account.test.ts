@@ -72,12 +72,12 @@ it.effect("takes a device off the list that was gone already", () =>
   Effect.gen(function* () {
     const server = fakeServer();
     server.answer(DEVICES, data([makeDevice("1")]));
-    server.answer("DELETE /api/devices/1", refusal("not_found", 404));
+    server.answer("DELETE /api/devices/1", refusal("device_not_found", 404));
     const devices = yield* open(devicesQuery());
     server.answer(DEVICES, data([]));
     const error = yield* Effect.flip(removeDevice("1"));
     yield* settle;
-    expect(error).toMatchObject({ code: "not_found" });
+    expect(error).toMatchObject({ code: "device_not_found" });
     expect(devices.read().data).toStrictEqual([]);
   }).pipe(Effect.provide(services)),
 );
