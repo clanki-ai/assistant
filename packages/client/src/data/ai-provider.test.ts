@@ -5,7 +5,13 @@ import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import { data, fakeServer, open, refusal, services, settle } from "../testing/server.ts";
-import { keepWaitingForSignIn, providersQuery, startSignIn, waitForSignIn } from "./ai-provider.ts";
+import {
+  aiSettingsQuery,
+  keepWaitingForSignIn,
+  providersQuery,
+  startSignIn,
+  waitForSignIn,
+} from "./ai-provider.ts";
 
 const provider = {
   name: "acme",
@@ -58,5 +64,20 @@ it.effect("keeps waiting for a sign-in while the phone is in another app", () =>
     yield* TestClock.adjust("2 seconds");
     yield* Fiber.join(waiting);
     expect(server.requests).toHaveLength(2);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("has a model for new threads once a sign-in is over", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer("GET /api/ai-settings", data({ chat: null }));
+    const settings = yield* open(aiSettingsQuery());
+
+    const chat = { provider: "acme", model: null };
+    server.answer("GET /api/ai-settings", data({ chat }));
+    server.answer("GET /api/ai-provider/acme/sign-in", data({ signedIn: true }));
+    yield* waitForSignIn("acme");
+    yield* settle;
+    expect(settings.read().data).toStrictEqual({ chat });
   }).pipe(Effect.provide(services)),
 );

@@ -13,6 +13,7 @@ export function createScriptedProvider(script: {
   runTurn?: (turn: Turn, signal: AbortSignal) => Promise<void>;
   generate?: (options: GenerateOptions) => Promise<unknown>;
   signIn?: (options: SignInOptions) => Promise<void>;
+  status?: AiProvider["status"];
   limits?: AiProvider["limits"];
 }): AiProvider {
   const saved = new Set<string>();
@@ -26,7 +27,7 @@ export function createScriptedProvider(script: {
       { id: "plan", name: "Plan" },
       { id: "api", name: "API" },
     ],
-    status: Effect.succeed({ state: "ready" }),
+    status: script.status ?? Effect.succeed({ state: "ready" }),
     signIn: (options) => Effect.promise(async () => script.signIn?.(options)),
     signOut: Effect.void,
     models: Effect.succeed([]),

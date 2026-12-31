@@ -57,7 +57,11 @@ export const getOfferedProviders = (
       name === choice?.provider || (!isProviderFixed && status.state === "ready"),
   );
 
-export const checkProviders = invalidate(providersQuery());
+/** Also the model for new threads, which is of an AI that is signed in until the owner chooses. */
+export const checkProviders = Effect.andThen(
+  invalidate(providersQuery()),
+  invalidate(aiSettingsQuery()),
+);
 export const checkLimits = (provider: string) => invalidate(limitsQuery(provider));
 export const chooseModelForNewChats = (chat: ModelChoice) =>
   optimistic(

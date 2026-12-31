@@ -4,11 +4,7 @@ export class AiNotConfigured extends AppError {
   readonly _tag = "AiNotConfigured";
 
   constructor() {
-    super(
-      "No AI model is chosen for chats. Choose one in Settings, under AI.",
-      AI_NOT_CONFIGURED,
-      503,
-    );
+    super("No AI is signed in. Sign in to one in Settings, under AI.", AI_NOT_CONFIGURED, 503);
   }
 }
 

@@ -1,3 +1,4 @@
+import type { ProviderStatus } from "@clanki/contracts/providers/status";
 import type { AiProvider, ProviderName } from "@clanki/providers";
 import { createScriptedProvider } from "@clanki/providers/testing";
 import * as Effect from "effect/Effect";
@@ -34,6 +35,8 @@ afterEach(() => stopServices());
 
 const params = { provider: "claude" };
 
+const loadModel = async (): Promise<unknown> => (await callApi(settingsRoute, "GET")).json();
+
 it("saves the model for new chats, from a provider that exists", async () => {
   const chat = { provider: "claude", model: "big" };
   await callApi(settingsRoute, "PATCH", { body: { chat } });
@@ -43,6 +46,33 @@ it("saves the model for new chats, from a provider that exists", async () => {
   expect(await (await callApi(settingsRoute, "GET")).json()).toMatchObject({
     data: { chat },
   });
+});
+
+it("takes the first AI that is signed in, until the owner chooses a model", async () => {
+  const states: Record<ProviderName, ProviderStatus["state"]> = {
+    claude: "signed-out",
+    grok: "signed-out",
+  };
+  providers.mockImplementation((name) =>
+    createScriptedProvider({
+      status: Effect.sync(() =>
+        states[name] === "ready" ? { state: "ready" } : { state: states[name], message: "" },
+      ),
+    }),
+  );
+
+  expect(await loadModel()).toMatchObject({ data: { chat: null } });
+  states.claude = "unknown";
+  expect(await loadModel()).toMatchObject({ data: { chat: { provider: "claude", model: null } } });
+  states.grok = "ready";
+  expect(await loadModel()).toMatchObject({ data: { chat: { provider: "grok", model: null } } });
+  states.claude = "ready";
+  expect(await loadModel()).toMatchObject({ data: { chat: { provider: "claude", model: null } } });
+
+  const chat = { provider: "grok", model: "small" };
+  await callApi(settingsRoute, "PATCH", { body: { chat } });
+  states.grok = "signed-out";
+  expect(await loadModel()).toMatchObject({ data: { chat } });
 });
 
 it("signs in from the user's browser, with the page and the code of the vendor", async () => {
