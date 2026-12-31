@@ -1,4 +1,5 @@
 import { AppError } from "@clanki/contracts/errors";
+import type { ProviderSetup } from "@clanki/contracts/providers/status";
 
 export class SignInRequired extends AppError {
   readonly _tag = "SignInRequired";
@@ -10,9 +11,15 @@ export class SignInRequired extends AppError {
 
 export class ProviderUnavailable extends AppError {
   readonly _tag = "ProviderUnavailable";
+  /** What Clanki can do about it, when the owner asks. */
+  readonly setup: ProviderSetup | undefined;
 
-  constructor(message: string, options?: ErrorOptions) {
+  constructor(
+    message: string,
+    { setup, ...options }: ErrorOptions & { setup?: ProviderSetup } = {},
+  ) {
     super(message, "unavailable", 502, options);
+    this.setup = setup;
   }
 }
 

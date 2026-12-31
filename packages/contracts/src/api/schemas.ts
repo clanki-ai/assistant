@@ -63,6 +63,11 @@ export const startSignInSchema = Schema.Struct({
   method: Schema.NullOr(Schema.String),
 });
 
+const installInfoSchema = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("running") }),
+  Schema.Struct({ state: Schema.Literal("failed"), message: Schema.String }),
+]);
+
 export const providerInfoSchema = Schema.Struct({
   name: Schema.String,
   displayName: Schema.String,
@@ -73,6 +78,8 @@ export const providerInfoSchema = Schema.Struct({
   /** The first is the usual one. Empty when there is nothing to choose. */
   signInMethods: Schema.Array(signInMethodSchema),
   signIn: Schema.NullOr(signInStepSchema),
+  /** Of the program that it needs. A server up to 0.1.18 does not say it, and installs nothing. */
+  install: withDefault(Schema.NullOr(installInfoSchema), null),
 });
 
 export const modelsSchema = Schema.Array(
@@ -99,4 +106,5 @@ export const signInCodeSchema = Schema.Struct({
 
 export type AiProblem = typeof aiProblemSchema.Type;
 export type ProviderInfo = typeof providerInfoSchema.Type;
+export type InstallInfo = typeof installInfoSchema.Type;
 export type SignInStepInfo = typeof signInStepSchema.Type;

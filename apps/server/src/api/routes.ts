@@ -1,6 +1,7 @@
 import { aiProvidersRoute } from "./routes/ai-provider.ts";
 import { aiSettingsRoute } from "./routes/ai-settings.ts";
 import { checkAnswerRoute } from "./routes/ai-provider/$provider/check.ts";
+import { installRoute } from "./routes/ai-provider/$provider/install.ts";
 import { usageLimitsRoute } from "./routes/ai-provider/$provider/limits.ts";
 import { modelsRoute } from "./routes/ai-provider/$provider/models.ts";
 import { signInCodeRoute } from "./routes/ai-provider/$provider/sign-in-code.ts";
@@ -69,6 +70,7 @@ export const routes: ApiRoute[] = [
   modelsRoute,
   usageLimitsRoute,
   checkAnswerRoute,
+  installRoute,
   signInCodeRoute,
   signInRoute,
   signOutRoute,

@@ -10,6 +10,7 @@ import {
   connectAi,
   keepWaitingForSignIn,
   providersQuery,
+  setUpProvider,
   startSignIn,
   waitForSignIn,
 } from "./ai-provider.ts";
@@ -98,5 +99,35 @@ it.effect("takes the AI that the user connects for new threads, once it answers"
     server.answer("PATCH /api/ai-settings", data({ chat }));
     expect(yield* connectAi("acme")).toBeNull();
     expect(settings.read().data).toStrictEqual({ chat });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("goes on with the sign-in once the program of an AI is installed", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const missing = { state: "unavailable", message: "Missing", setup: "install" };
+    server.answer("GET /api/ai-provider", data([{ ...provider, status: missing }]));
+    server.answer("POST /api/ai-provider/acme/install", data({ started: true }));
+    const providers = yield* open(providersQuery());
+    const settingUp = yield* Effect.forkChild(setUpProvider("acme"));
+    yield* settle;
+    expect(providers.read().data).toMatchObject([{ install: { state: "running" } }]);
+
+    server.answer("GET /api/ai-provider", data([provider]));
+    server.answer("POST /api/ai-provider/acme/sign-in", data(signIn));
+    server.answer("GET /api/ai-provider/acme/install", data({ installed: true }));
+    yield* TestClock.adjust("2 seconds");
+    expect(yield* Fiber.join(settingUp)).toStrictEqual(signIn);
+    expect(providers.read().data).toMatchObject([{ install: null, signIn }]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("asks for no sign-in after an update of an AI that is signed in", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer("POST /api/ai-provider/acme/install", data({ started: true }));
+    server.answer("GET /api/ai-provider/acme/install", data({ installed: true }));
+    server.answer("GET /api/ai-provider", data([{ ...provider, status: { state: "ready" } }]));
+    expect(yield* setUpProvider("acme")).toBeNull();
   }).pipe(Effect.provide(services)),
 );

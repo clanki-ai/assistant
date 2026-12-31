@@ -20,8 +20,8 @@ find `clanki`, use `~/.local/bin/clanki`.
 - **On a Mac**, Clanki runs while you are logged in. For a Mac without a screen, turn on automatic login.
 - **On Linux**, setup may ask you to run one command with `sudo`, which lets Clanki run while you are
   logged out.
-- **To use Claude**, install [Claude Code](https://claude.com/claude-code) on that computer. You can then
-  sign in from the settings of Clanki.
+- **To use Claude**, open Settings → AI in Clanki and choose "Set up". This installs
+  [Claude Code](https://claude.com/claude-code) on that computer, for which it needs `curl` and `bash`.
 
 ## Use
 

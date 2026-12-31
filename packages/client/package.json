@@ -21,6 +21,7 @@
     "./older-messages": "./src/older-messages.ts",
     "./pairing-link": "./src/pairing-link.ts",
     "./platform": "./src/platform.ts",
+    "./provider-setup": "./src/provider-setup.ts",
     "./questions": "./src/questions.ts",
     "./react": "./src/react.ts",
     "./relay": "./src/relay.ts",

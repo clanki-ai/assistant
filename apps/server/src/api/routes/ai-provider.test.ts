@@ -15,6 +15,7 @@ import { aiSettingsRoute as settingsRoute } from "./ai-settings.ts";
 import { checkAnswerRoute as checkRoute } from "./ai-provider/$provider/check.ts";
 import { signInCodeRoute as codeRoute } from "./ai-provider/$provider/sign-in-code.ts";
 import { usageLimitsRoute as limitsRoute } from "./ai-provider/$provider/limits.ts";
+import { installRoute } from "./ai-provider/$provider/install.ts";
 import { signInRoute } from "./ai-provider/$provider/sign-in.ts";
 
 const providers = vi.fn<(name: ProviderName) => AiProvider>();
@@ -35,6 +36,7 @@ beforeEach(() => {
 afterEach(() => stopServices());
 
 const params = { provider: "claude" };
+const readProviders = async (): Promise<unknown> => (await callApi(providersRoute, "GET")).json();
 
 const check = async (): Promise<unknown> => (await callApi(checkRoute, "POST", { params })).json();
 
@@ -128,6 +130,65 @@ it("tells whoever waits for a sign-in that the user cancelled it", async () => {
   });
   expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
     data: [{ signIn: null }, {}],
+  });
+});
+
+it("installs the program of an AI once, also when two devices ask", async () => {
+  const done = Promise.withResolvers<undefined>();
+  const install = vi.fn<() => Promise<undefined>>(() => done.promise);
+  providers.mockImplementation(() =>
+    createScriptedProvider({ install: Effect.asVoid(Effect.promise(install)) }),
+  );
+
+  expect((await callApi(installRoute, "POST", { params })).status).toBe(200);
+  expect((await callApi(installRoute, "POST", { params })).status).toBe(200);
+  expect(await readProviders()).toMatchObject({ data: [{ install: { state: "running" } }, {}] });
+  const outcome = callApi(installRoute, "GET", { params });
+  done.resolve(undefined);
+
+  expect((await outcome).status).toBe(200);
+  expect(install).toHaveBeenCalledOnce();
+  expect(await readProviders()).toMatchObject({ data: [{ install: null }, {}] });
+});
+
+it("keeps why an installation failed, without the words of the installer", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  providers.mockImplementation(() =>
+    createScriptedProvider({ install: Effect.die(new Error("stderr with a secret")) }),
+  );
+  await callApi(installRoute, "POST", { params });
+  expect((await callApi(installRoute, "GET", { params })).status).toBe(502);
+
+  const listed = await (await callApi(providersRoute, "GET")).text();
+  expect(listed).toContain("Something went wrong while installing");
+  expect(listed).not.toContain("secret");
+});
+
+it("forgets an installation that the user cancelled", async () => {
+  providers.mockImplementation(() => createScriptedProvider({ install: Effect.never }));
+  await callApi(installRoute, "POST", { params });
+  const outcome = callApi(installRoute, "GET", { params });
+  expect((await callApi(installRoute, "DELETE", { params })).status).toBe(200);
+
+  expect((await outcome).status).toBe(502);
+  expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
+    data: [{ install: null }, {}],
+  });
+});
+
+it("lists an AI that still needs a program after the others", async () => {
+  providers.mockImplementation((name) =>
+    createScriptedProvider(
+      name === "claude"
+        ? {
+            status: Effect.succeed({ state: "unavailable", message: "Missing", setup: "install" }),
+          }
+        : {},
+    ),
+  );
+
+  expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
+    data: [{ name: "grok" }, { name: "claude" }],
   });
 });
 

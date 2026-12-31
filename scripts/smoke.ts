@@ -354,7 +354,7 @@ async function tryApp(
     await page.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("link", { name: "AI", exact: true }).click();
     const claude = page.getByRole("group", { name: "Claude" });
-    await claude.getByText(/^(Signed out|Not available)$/).waitFor();
+    await claude.getByText(/^(Signed out|Not set up)$/).waitFor();
     await page.getByRole("group", { name: "Grok" }).getByText("Signed out").waitFor();
     assert.equal((await api.post("/api/thread", { data: { text: "Hello" } })).status(), 503);
   });

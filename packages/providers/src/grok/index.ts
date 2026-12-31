@@ -369,6 +369,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
     fileTypes: [],
     needsSignInCode: false,
     signInMethods: [],
+    install: null,
 
     status: Effect.gen(function* () {
       const sdk = yield* loadSdk;

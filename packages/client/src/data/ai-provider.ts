@@ -5,6 +5,7 @@ import {
   aiProvidersApi,
   aiSettingsApi,
   checkAnswerApi,
+  installApi,
   modelsApi,
   signInApi,
   signInCodeApi,
@@ -14,7 +15,7 @@ import {
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 
-import { defineQuery, invalidate, optimistic, preload, reload, update } from "../cache.ts";
+import { defineQuery, invalidate, optimistic, preload, reload, show, update } from "../cache.ts";
 import { allowTime, keepAsking, request } from "../request.ts";
 
 const START_TIME = "1 minute";
@@ -81,6 +82,43 @@ export const startSignIn = ({ provider, method }: { provider: string; method: st
       ),
     ),
   );
+
+const waitForEndOfInstall = (provider: string) =>
+  request(installApi, "GET", { params: { provider } }).pipe(allowTime("16 minutes"), keepAsking);
+
+export const followInstall = (provider: string) =>
+  waitForEndOfInstall(provider).pipe(
+    Effect.tapError(() => checkProviders),
+    Effect.andThen(checkProviders),
+  );
+
+/** Goes on with the sign-in, unless an earlier one still counts. Then the result is null. */
+export const setUpProvider = (provider: string) =>
+  Effect.gen(function* () {
+    yield* request(installApi, "POST", { params: { provider } });
+    yield* update(providersQuery(), (providers) =>
+      providers.map((current) =>
+        current.name === provider ? { ...current, install: { state: "running" } } : current,
+      ),
+    );
+    yield* waitForEndOfInstall(provider);
+    const providers = yield* request(aiProvidersApi, "GET").pipe(allowTime(START_TIME));
+    const installed = providers.find(({ name }) => name === provider);
+    const signIn =
+      installed?.status.state === "signed-out"
+        ? yield* startSignIn({ provider, method: null })
+        : null;
+    // Only now, so that the button to sign in does not show for a moment.
+    yield* show(
+      providersQuery(),
+      providers.map((current) => (current.name === provider ? { ...current, signIn } : current)),
+    );
+    yield* invalidate(aiSettingsQuery());
+    return signIn;
+  }).pipe(Effect.tapError(() => checkProviders));
+
+export const cancelInstall = (provider: string) =>
+  request(installApi, "DELETE", { params: { provider } }).pipe(Effect.andThen(checkProviders));
 
 const waitForEndOfSignIn = (provider: string) =>
   request(signInApi, "GET", { params: { provider } }).pipe(allowTime("11 minutes"));

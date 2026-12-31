@@ -5,9 +5,14 @@ import { defineRoute } from "#/api/route.ts";
 import { aiProvidersApi } from "@clanki/contracts/api/endpoints";
 
 import { untilStopped } from "#/lib/ai/requests.ts";
+import { getInstallInfo } from "#/lib/ai/install.ts";
 import { getProvider } from "#/lib/ai/service.ts";
 import { getSignInStep } from "#/lib/ai/sign-in.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
+
+/** Those come last, because the others take one step less. */
+const needsInstall = ({ status }: ProviderInfo) =>
+  status.state === "unavailable" && status.setup === "install";
 
 export const aiProvidersRoute = defineRoute(aiProvidersApi, {
   GET: () =>
@@ -22,9 +27,13 @@ export const aiProvidersRoute = defineRoute(aiProvidersApi, {
           fileTypes: provider.fileTypes,
           signInMethods: provider.signInMethods,
           signIn: yield* getSignInStep(name),
+          install: yield* getInstallInfo(name),
         };
         return info;
       });
-      return yield* Effect.forEach(PROVIDER_NAMES, describe, { concurrency: "unbounded" });
+      const providers = yield* Effect.forEach(PROVIDER_NAMES, describe, {
+        concurrency: "unbounded",
+      });
+      return providers.toSorted((a, b) => Number(needsInstall(a)) - Number(needsInstall(b)));
     }),
 });

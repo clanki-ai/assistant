@@ -10,6 +10,7 @@ import {
   signOutOfProvider,
   startSignIn,
 } from "@clanki/client/data/ai-provider";
+import { useProviderSetup } from "@clanki/client/provider-setup";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ModelPicker } from "#/components/ModelPicker.tsx";
@@ -75,6 +76,12 @@ const STATE_BADGES = {
   unknown: { label: "Could not check", variant: "destructive" },
 } as const;
 
+const SETUP_BADGES = {
+  install: { label: "Not set up", variant: "secondary" },
+  update: { label: "Needs an update", variant: "secondary" },
+} as const;
+const INSTALLING_BADGE = { label: "Installing", variant: "secondary" } as const;
+
 function describeStatus(status: ProviderInfo["status"]): string {
   if (status.state !== "ready") {
     return status.message;
@@ -105,8 +112,10 @@ function ProviderItem({ provider }: { provider: ProviderInfo }) {
       },
     );
 
-  const badge = STATE_BADGES[status.state];
-  const canSignIn = status.state === "signed-out";
+  const setup = useProviderSetup(provider);
+  const stateBadge = setup.setup ? SETUP_BADGES[setup.setup] : STATE_BADGES[status.state];
+  const badge = setup.isInstalling ? INSTALLING_BADGE : stateBadge;
+  const canSignIn = status.state === "signed-out" && !setup.isInstalling;
   const canSignOut = status.state === "ready";
 
   return (
@@ -117,19 +126,38 @@ function ProviderItem({ provider }: { provider: ProviderInfo }) {
           <Badge variant={badge.variant}>{badge.label}</Badge>
         </ItemTitle>
         <ItemDescription className="line-clamp-none">
-          {describeStatus(status)}
+          {setup.isInstalling
+            ? "This can take a few minutes. It goes on when you leave this page."
+            : describeStatus(status)}
           {status.program ? (
             <span className="block">
               {status.program.name} {status.program.version} on the computer that runs Clanki
             </span>
           ) : null}
         </ItemDescription>
+        <ErrorAlert title={`Could not set up ${displayName}`} error={setup.error} />
+        <ErrorAlert title="Could not cancel" error={setup.cancelError} />
         <ErrorAlert title="Could not start the sign-in" error={start.error} />
         <ErrorAlert title="Could not sign out" error={leave.error} />
       </ItemContent>
 
-      {signIn || !(canSignIn || canSignOut) ? null : (
+      {signIn || !(canSignIn || canSignOut || setup.setup || setup.isInstalling) ? null : (
         <ItemActions>
+          {setup.setup ? (
+            <Button size="sm" disabled={setup.isStarting} onClick={() => setup.start(setSignIn)}>
+              {setup.label}
+            </Button>
+          ) : null}
+          {setup.isInstalling ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={setup.isCancelling}
+              onClick={setup.cancel}
+            >
+              Cancel
+            </Button>
+          ) : null}
           {canSignIn ? (
             <Button size="sm" disabled={start.isPending} onClick={() => signInWith(null)}>
               {start.isPending ? "Starting…" : "Sign in"}

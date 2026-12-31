@@ -7,6 +7,7 @@ import {
   providersQuery,
   startSignIn,
 } from "@clanki/client/data/ai-provider";
+import { useProviderSetup } from "@clanki/client/provider-setup";
 import { useMutation, useQuery } from "@clanki/client/react";
 import type { AiProblem, ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
@@ -28,6 +29,10 @@ function getFirstStep(providers: readonly ProviderInfo[], chosen: ModelChoice | 
   const open = providers.find(({ signIn }) => signIn !== null);
   if (open?.signIn) {
     return { type: "sign-in", name: open.name, signIn: open.signIn, method: null };
+  }
+  const installing = providers.find(({ install }) => install?.state === "running");
+  if (installing) {
+    return { type: "unavailable", name: installing.name };
   }
   const found = providers.find(({ name }) => name === chosen?.provider);
   return found && (found.status.state === "ready" || found.status.state === "unknown")
@@ -99,7 +104,6 @@ type StepsProps = {
 function Steps({ providers, firstStep, onEnd }: StepsProps) {
   const [step, setStep] = useState(firstStep);
   const start = useMutation(startSignIn);
-  const lookAgain = useMutation(loadProvidersAgain);
   const provider = step.type === "choose" ? null : providers.find(({ name }) => name === step.name);
 
   const signIn = (name: string, method: string | null) =>
@@ -146,7 +150,7 @@ function Steps({ providers, firstStep, onEnd }: StepsProps) {
     );
   }
 
-  const { name, displayName, status, signInMethods } = provider;
+  const { name, displayName, signInMethods } = provider;
   switch (step.type) {
     case "sign-in":
       return (
@@ -170,33 +174,21 @@ function Steps({ providers, firstStep, onEnd }: StepsProps) {
       );
     case "unavailable":
       return (
-        <>
-          <Heading title={`${displayName} is not ready yet`}>
-            {status.state === "ready" ? null : status.message}
-          </Heading>
-          <div className="flex flex-col gap-2">
-            <Button
-              disabled={lookAgain.isPending || start.isPending}
-              onClick={() =>
-                lookAgain.run(undefined, {
-                  onSuccess: (found) => {
-                    const again = found.find((other) => other.name === name);
-                    if (again) {
-                      pick(again);
-                    }
-                  },
-                })
-              }
-            >
-              {lookAgain.isPending ? "Checking…" : "Check again"}
-            </Button>
-            <Button variant="outline" onClick={chooseAgain}>
-              Use another AI
-            </Button>
-          </div>
-          <ErrorAlert title="Could not check again" error={lookAgain.error} />
+        <UnavailableStep
+          provider={provider}
+          isStarting={start.isPending}
+          onSetUp={(page) =>
+            setStep(
+              page
+                ? { type: "sign-in", name, signIn: page, method: null }
+                : { type: "check", name },
+            )
+          }
+          onFound={pick}
+          onChooseAgain={chooseAgain}
+        >
           {startError}
-        </>
+        </UnavailableStep>
       );
     case "check":
       return (
@@ -211,6 +203,94 @@ function Steps({ providers, firstStep, onEnd }: StepsProps) {
         </CheckStep>
       );
   }
+}
+
+type UnavailableStepProps = {
+  provider: ProviderInfo;
+  /** A sign-in is starting. */
+  isStarting: boolean;
+  /** With the page to sign in, or null when an earlier sign-in still counts. */
+  onSetUp: (page: SignInStepInfo | null) => void;
+  onFound: (provider: ProviderInfo) => void;
+  onChooseAgain: () => void;
+  children: ReactNode;
+};
+
+function UnavailableStep({
+  provider,
+  isStarting,
+  onSetUp,
+  onFound,
+  onChooseAgain,
+  children,
+}: UnavailableStepProps) {
+  const { name, displayName, status } = provider;
+  const setup = useProviderSetup(provider);
+  const lookAgain = useMutation(loadProvidersAgain);
+
+  if (setup.isInstalling) {
+    return (
+      <>
+        <Heading title={`Setting up ${displayName}…`}>
+          This can take a few minutes. It goes on when you leave this page.
+        </Heading>
+        <Button variant="outline" disabled={setup.isCancelling} onClick={setup.cancel}>
+          Cancel
+        </Button>
+        <ErrorAlert title="Could not cancel" error={setup.cancelError} />
+      </>
+    );
+  }
+  // The page loaded again during the setup, so nothing here went on with the sign-in.
+  if (status.state === "signed-out") {
+    return (
+      <>
+        <Heading title={`Sign in to ${displayName}`}>{status.message}</Heading>
+        <div className="flex flex-col gap-2">
+          <Button disabled={isStarting} onClick={() => onFound(provider)}>
+            {isStarting ? "Starting…" : "Sign in"}
+          </Button>
+          <Button variant="outline" onClick={onChooseAgain}>
+            Use another AI
+          </Button>
+        </div>
+        {children}
+      </>
+    );
+  }
+  const checkAgain = () =>
+    lookAgain.run(undefined, {
+      onSuccess: (found) => {
+        const again = found.find((other) => other.name === name);
+        if (again) {
+          onFound(again);
+        }
+      },
+    });
+  return (
+    <>
+      <Heading title={setup.setup ? `Set up ${displayName}` : `${displayName} is not ready yet`}>
+        {status.state === "ready" ? null : status.message}
+      </Heading>
+      <div className="flex flex-col gap-2">
+        {setup.setup ? (
+          <Button disabled={setup.isStarting} onClick={() => setup.start(onSetUp)}>
+            {setup.label}
+          </Button>
+        ) : (
+          <Button disabled={lookAgain.isPending || isStarting} onClick={checkAgain}>
+            {lookAgain.isPending ? "Checking…" : "Check again"}
+          </Button>
+        )}
+        <Button variant="outline" onClick={onChooseAgain}>
+          Use another AI
+        </Button>
+      </div>
+      <ErrorAlert title={`Could not set up ${displayName}`} error={setup.error} />
+      <ErrorAlert title="Could not check again" error={lookAgain.error} />
+      {children}
+    </>
+  );
 }
 
 type CheckStepProps = {

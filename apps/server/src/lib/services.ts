@@ -14,6 +14,7 @@ import { McpSignIns } from "@clanki/mcp/sign-in";
 import { Vm } from "@clanki/vm";
 import { getConfig } from "#/config/index.ts";
 import { AiRequests } from "#/lib/ai/requests.ts";
+import { Installs } from "#/lib/ai/install.ts";
 import { SignIns } from "#/lib/ai/sign-in.ts";
 import { authLayer } from "#/lib/auth/index.ts";
 import { PhoneAddress } from "#/lib/phone-address.ts";
@@ -38,6 +39,7 @@ const layer = jobRunnerLayer.pipe(
       AutomaticUpdates.layer,
       Connect.layer,
       PhoneAddress.layer,
+      Installs.layer,
       SignIns.layer,
       Tailscale.layer,
       authLayer,
