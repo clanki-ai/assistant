@@ -34,6 +34,7 @@ import { useSendMessage } from "@clanki/client/send-message";
 import { getRequestingTasks } from "@clanki/client/tasks";
 import { ChatMessage } from "#/components/chat-message.tsx";
 import { Button } from "#/components/button.tsx";
+import { ConnectAi } from "#/components/connect-ai.tsx";
 import { Composer } from "#/components/composer.tsx";
 import { EdgeFade } from "#/components/edge-fade.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -246,6 +247,11 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
 
   // Undefined until it is known.
   const modelChoice = chat ?? newChatChoice ?? settings.data?.chat;
+  // A server up to 0.1.19 also has no model while an AI is signed in, until the user picks one.
+  const needsAi =
+    chatId === null &&
+    modelChoice === null &&
+    providers.data?.every(({ status }) => status.state !== "ready") === true;
   // Until the providers are there, only images, which each of them takes.
   const fileTypes =
     providers.data?.find(({ name }) => name === modelChoice?.provider)?.fileTypes ?? [];
@@ -360,12 +366,13 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
       </KeyboardAvoidingView>
       {chat ? null : (
         <KeyboardAvoidingView
-          pointerEvents="none"
+          pointerEvents={needsAi ? "box-none" : "none"}
           behavior="padding"
           keyboardVerticalOffset={-keyboardOffset}
           style={{ position: "absolute", left: 20, right: 20, top: 0, bottom: 0 }}
         >
           <View
+            pointerEvents="box-none"
             style={{
               flex: 1,
               justifyContent: "center",
@@ -373,7 +380,11 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
               marginBottom: footerHeight,
             }}
           >
-            {chatId === null ? <Welcome /> : null}
+            {needsAi ? (
+              <ConnectAi providers={providers.data} />
+            ) : chatId === null ? (
+              <Welcome />
+            ) : null}
             {chatId !== null && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
           </View>
         </KeyboardAvoidingView>
@@ -470,63 +481,65 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
               />
             </Pressable>
           )}
-          <Composer
-            isSending={isSending}
-            isAttaching={isPicking || images.some(({ image }) => image === null)}
-            text={draft}
-            images={images}
-            files={files}
-            hasRoom={room > 0}
-            modelPicker={
-              providers.data && modelChoice !== undefined ? (
-                <ModelPicker
-                  providers={providers.data}
-                  value={modelChoice}
-                  isProviderFixed={chat ? chat.parentId !== null : false}
-                  onOpenSettings={() => router.push("/settings/providers")}
-                  onChoose={(choice) =>
-                    chat ? changeModel.run({ chatId: chat.id, choice }) : setNewChatChoice(choice)
-                  }
-                />
-              ) : null
-            }
-            onTakePhoto={() => void attachFromCamera()}
-            onChoosePhotos={() => void pick(() => pickImages(room))}
-            onChooseFiles={() => void attachFiles()}
-            onRemoveFile={(removed) =>
-              setFiles((current) => current.filter(({ id }) => id !== removed.id))
-            }
-            onRemoveImage={(removed) =>
-              setImages((current) => current.filter(({ id }) => id !== removed.id))
-            }
-            onChangeText={setDraft}
-            onSend={() => {
-              const text = draft.trim();
-              setDraft("");
-              const message = {
-                text,
-                images: images.flatMap(({ image }) => image ?? []),
-                files: files.map(({ file }) => file),
-              };
-              send(message, {
-                modelChoice: newChatChoice ?? undefined,
-                onSent: () => {
-                  // It is back in the field when it seemed to fail. The user can have gone on writing.
-                  setDraft((current) => (current.trim() === text ? "" : current));
-                  setImages((current) =>
-                    current.filter(
-                      ({ image }) => image === null || !message.images.includes(image),
-                    ),
-                  );
-                  setFiles((current) =>
-                    current.filter(({ file }) => !message.files.includes(file)),
-                  );
-                  scrollToLatest();
-                },
-                onFailed: () => returnText(text),
-              });
-            }}
-          />
+          {needsAi ? null : (
+            <Composer
+              isSending={isSending}
+              isAttaching={isPicking || images.some(({ image }) => image === null)}
+              text={draft}
+              images={images}
+              files={files}
+              hasRoom={room > 0}
+              modelPicker={
+                providers.data && modelChoice !== undefined ? (
+                  <ModelPicker
+                    providers={providers.data}
+                    value={modelChoice}
+                    isProviderFixed={chat ? chat.parentId !== null : false}
+                    onOpenSettings={() => router.push("/settings/providers")}
+                    onChoose={(choice) =>
+                      chat ? changeModel.run({ chatId: chat.id, choice }) : setNewChatChoice(choice)
+                    }
+                  />
+                ) : null
+              }
+              onTakePhoto={() => void attachFromCamera()}
+              onChoosePhotos={() => void pick(() => pickImages(room))}
+              onChooseFiles={() => void attachFiles()}
+              onRemoveFile={(removed) =>
+                setFiles((current) => current.filter(({ id }) => id !== removed.id))
+              }
+              onRemoveImage={(removed) =>
+                setImages((current) => current.filter(({ id }) => id !== removed.id))
+              }
+              onChangeText={setDraft}
+              onSend={() => {
+                const text = draft.trim();
+                setDraft("");
+                const message = {
+                  text,
+                  images: images.flatMap(({ image }) => image ?? []),
+                  files: files.map(({ file }) => file),
+                };
+                send(message, {
+                  modelChoice: newChatChoice ?? undefined,
+                  onSent: () => {
+                    // It is back in the field when it seemed to fail. The user can have gone on writing.
+                    setDraft((current) => (current.trim() === text ? "" : current));
+                    setImages((current) =>
+                      current.filter(
+                        ({ image }) => image === null || !message.images.includes(image),
+                      ),
+                    );
+                    setFiles((current) =>
+                      current.filter(({ file }) => !message.files.includes(file)),
+                    );
+                    scrollToLatest();
+                  },
+                  onFailed: () => returnText(text),
+                });
+              }}
+            />
+          )}
         </View>
       </KeyboardStickyView>
     </View>
