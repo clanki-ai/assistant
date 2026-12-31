@@ -28,7 +28,9 @@ function selectRecordFields(
 
     const value = record[key];
     if (typeof value === "string" && value.length > DEFAULT_MAX_FIELD_LENGTH) {
-      selected[key] = `${value.slice(0, DEFAULT_MAX_FIELD_LENGTH)}…`;
+      const missing = value.length - DEFAULT_MAX_FIELD_LENGTH;
+      selected[key] =
+        `${value.slice(0, DEFAULT_MAX_FIELD_LENGTH)}… [Cut off here: ${missing} more characters are not shown]`;
       continue;
     }
 
