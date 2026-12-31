@@ -45,8 +45,11 @@ export type RunningVm = {
 
 type StartVm = Effect.Effect<RunningVm, VmFailed | VmUnsupported, Scope.Scope>;
 
-/** An idle VM keeps some 400 MB of memory once a browser ran in it, and starts again in 2 seconds. */
-const IDLE_TIME: Duration.Input = "5 minutes";
+/**
+ * An idle VM keeps the memory of every page it read, some 750 MB after four, and starts again in 2
+ * seconds. So it stays only for work that opens one page after the other.
+ */
+const IDLE_TIME: Duration.Input = "30 seconds";
 
 export class Vm extends Context.Service<
   Vm,
