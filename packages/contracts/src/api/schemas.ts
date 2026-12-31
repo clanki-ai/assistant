@@ -4,7 +4,7 @@ import { chatFileMimeTypeSchema } from "../chats/files.ts";
 import { modelChoiceSchema } from "../providers/model.ts";
 import { usageLimitSchema } from "../providers/limits.ts";
 import { providerStatusSchema } from "../providers/status.ts";
-import { strictStruct, trimmed } from "../schema.ts";
+import { strictStruct, trimmed, withDefault } from "../schema.ts";
 import { noContent } from "./contract.ts";
 
 export const apiFailureSchema = Schema.Struct({
@@ -68,8 +68,8 @@ export const providerInfoSchema = Schema.Struct({
   displayName: Schema.String,
   status: providerStatusSchema,
   sharesSignIn: Schema.Boolean,
-  /** What it can read, besides images. */
-  fileTypes: Schema.Array(chatFileMimeTypeSchema),
+  /** What it can read, besides images. A server up to 0.1.18 does not say it, and takes no files. */
+  fileTypes: withDefault(Schema.Array(chatFileMimeTypeSchema), []),
   /** The first is the usual one. Empty when there is nothing to choose. */
   signInMethods: Schema.Array(signInMethodSchema),
   signIn: Schema.NullOr(signInStepSchema),

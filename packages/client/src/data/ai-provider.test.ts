@@ -22,6 +22,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it.effect("shows the providers of a server that is too old to take files", () =>
+  Effect.gen(function* () {
+    const { fileTypes: _, ...oldProvider } = provider;
+    fakeServer().answer("GET /api/ai-provider", data([oldProvider]));
+    const providers = yield* open(providersQuery());
+    expect(providers.read().data).toMatchObject([{ name: "acme", fileTypes: [] }]);
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect("keeps a sign-in for a screen that opens again, until it is over", () =>
   Effect.gen(function* () {
     const server = fakeServer();
