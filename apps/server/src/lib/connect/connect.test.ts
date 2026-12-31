@@ -315,6 +315,8 @@ it("keeps to 6 devices", async () => {
 it("connects again when the relay stays silent", async () => {
   await runEffect(switchConnect(true));
   await connectServer();
+  // At once, because `eventually()` takes so many small steps for this that a slow computer runs out of time.
+  await vi.advanceTimersByTimeAsync(30_000);
   await eventually(() => expect(sockets).toHaveLength(2));
 });
 
