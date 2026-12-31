@@ -63,6 +63,7 @@ import {
 } from "./devices.ts";
 import { diskSpaceSchema } from "./disk-space.ts";
 import {
+  aiProblemSchema,
   aiSettingsSchema,
   chooseModelSchema,
   credentialSchema,
@@ -114,6 +115,10 @@ export const signInApi = defineApi("/api/ai-provider/$provider/sign-in", {
 });
 export const signInCodeApi = defineApi("/api/ai-provider/$provider/sign-in-code", {
   POST: endpoint({ body: signInCodeSchema, data: Schema.Struct({ received: isTrue }) }),
+});
+/** Sends the AI a short message, which uses a little of the plan. `problem` is why it did not answer. */
+export const checkAnswerApi = defineApi("/api/ai-provider/$provider/check", {
+  POST: endpoint({ data: Schema.Struct({ problem: Schema.NullOr(aiProblemSchema) }) }),
 });
 export const signOutApi = defineApi("/api/ai-provider/$provider/sign-out", {
   POST: endpoint({ data: Schema.Struct({ signedOut: isTrue }) }),

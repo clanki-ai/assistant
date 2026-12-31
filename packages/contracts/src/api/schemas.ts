@@ -81,6 +81,8 @@ export const modelsSchema = Schema.Array(
 
 export const usageLimitsSchema = Schema.Array(usageLimitSchema);
 
+export const aiProblemSchema = Schema.Struct({ code: Schema.String, message: Schema.String });
+
 export const aiSettingsSchema = Schema.Struct({
   /**
    * For a new thread. It keeps the model that it started with, until the user picks another.
@@ -95,5 +97,6 @@ export const signInCodeSchema = Schema.Struct({
   code: trimmed({ maxLength: 2_000 }).check(Schema.isPattern(/^\S+$/)),
 });
 
+export type AiProblem = typeof aiProblemSchema.Type;
 export type ProviderInfo = typeof providerInfoSchema.Type;
 export type SignInStepInfo = typeof signInStepSchema.Type;
