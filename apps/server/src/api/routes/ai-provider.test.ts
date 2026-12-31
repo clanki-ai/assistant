@@ -1,6 +1,6 @@
 import type { ProviderStatus } from "@clanki/contracts/providers/status";
 import type { AiProvider, ProviderName } from "@clanki/providers";
-import { createScriptedProvider } from "@clanki/providers/testing";
+import { createScriptedProvider, LimitReached } from "@clanki/providers/testing";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
@@ -12,6 +12,7 @@ import { testSession } from "#/test/session.ts";
 
 import { aiProvidersRoute as providersRoute } from "./ai-provider.ts";
 import { aiSettingsRoute as settingsRoute } from "./ai-settings.ts";
+import { checkAnswerRoute as checkRoute } from "./ai-provider/$provider/check.ts";
 import { signInCodeRoute as codeRoute } from "./ai-provider/$provider/sign-in-code.ts";
 import { usageLimitsRoute as limitsRoute } from "./ai-provider/$provider/limits.ts";
 import { signInRoute } from "./ai-provider/$provider/sign-in.ts";
@@ -34,6 +35,8 @@ beforeEach(() => {
 afterEach(() => stopServices());
 
 const params = { provider: "claude" };
+
+const check = async (): Promise<unknown> => (await callApi(checkRoute, "POST", { params })).json();
 
 const loadModel = async (): Promise<unknown> => (await callApi(settingsRoute, "GET")).json();
 
@@ -175,4 +178,28 @@ it("tells how a sign-in ended that was over before the page asked", async () => 
   });
 
   expect(await failed.text()).not.toContain("secret");
+});
+
+it("checks that the AI answers with the chosen model, and tells why it does not", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const generate = vi.fn<() => Promise<unknown>>().mockResolvedValue({ answer: "ready" });
+  providers.mockReturnValue(createScriptedProvider({ generate }));
+  await callApi(settingsRoute, "PATCH", { body: { chat: { provider: "claude", model: "big" } } });
+
+  expect(await check()).toStrictEqual({ data: { problem: null } });
+  expect(generate).toHaveBeenCalledWith(expect.objectContaining({ model: "big" }));
+
+  providers.mockReturnValue({
+    ...createScriptedProvider({}),
+    generate: () => Effect.fail(new LimitReached("Claude")),
+  });
+  expect(await check(), "a used up plan is still set up").toStrictEqual({
+    data: { problem: null },
+  });
+
+  generate.mockRejectedValue(new Error("a secret of the vendor"));
+  providers.mockReturnValue(createScriptedProvider({ generate }));
+  const failed = await check();
+  expect(failed).toMatchObject({ data: { problem: { code: "no_answer" } } });
+  expect(JSON.stringify(failed)).not.toContain("secret");
 });

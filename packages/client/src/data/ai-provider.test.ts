@@ -7,6 +7,7 @@ import { afterEach, vi } from "vite-plus/test";
 import { data, fakeServer, open, refusal, services, settle } from "../testing/server.ts";
 import {
   aiSettingsQuery,
+  connectAi,
   keepWaitingForSignIn,
   providersQuery,
   startSignIn,
@@ -78,6 +79,24 @@ it.effect("has a model for new threads once a sign-in is over", () =>
     server.answer("GET /api/ai-provider/acme/sign-in", data({ signedIn: true }));
     yield* waitForSignIn("acme");
     yield* settle;
+    expect(settings.read().data).toStrictEqual({ chat });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("takes the AI that the user connects for new threads, once it answers", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer("GET /api/ai-settings", data({ chat: { provider: "other", model: "big" } }));
+    const problem = { code: "no_answer", message: "Try again." };
+    server.answer("POST /api/ai-provider/acme/check", data({ problem }));
+    const settings = yield* open(aiSettingsQuery());
+    expect(yield* connectAi("acme")).toStrictEqual(problem);
+    expect(settings.read().data?.chat?.provider).toBe("other");
+
+    const chat = { provider: "acme", model: null };
+    server.answer("POST /api/ai-provider/acme/check", data({ problem: null }));
+    server.answer("PATCH /api/ai-settings", data({ chat }));
+    expect(yield* connectAi("acme")).toBeNull();
     expect(settings.read().data).toStrictEqual({ chat });
   }).pipe(Effect.provide(services)),
 );

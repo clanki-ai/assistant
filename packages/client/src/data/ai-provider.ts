@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import {
   aiProvidersApi,
   aiSettingsApi,
+  checkAnswerApi,
   modelsApi,
   signInApi,
   signInCodeApi,
@@ -13,7 +14,7 @@ import {
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 
-import { defineQuery, invalidate, optimistic, update } from "../cache.ts";
+import { defineQuery, invalidate, optimistic, preload, reload, update } from "../cache.ts";
 import { allowTime, keepAsking, request } from "../request.ts";
 
 const START_TIME = "1 minute";
@@ -108,3 +109,26 @@ export const signOutOfProvider = (provider: string) =>
     allowTime(START_TIME),
     Effect.andThen(checkProviders),
   );
+
+/** For what goes on with the new state of the AI. */
+export const loadProvidersAgain = Effect.gen(function* () {
+  yield* invalidate(aiSettingsQuery());
+  return yield* reload(providersQuery());
+});
+
+/**
+ * Checks that the AI really answers. Then it is the one for new threads, also when Clanki would have
+ * taken another. Gives why it did not answer, or null.
+ */
+export const connectAi = Effect.fnUntraced(function* (provider: string) {
+  const { problem } = yield* request(checkAnswerApi, "POST", { params: { provider } }).pipe(
+    allowTime(START_TIME),
+  );
+  if (problem === null) {
+    const { chat } = yield* preload(aiSettingsQuery());
+    if (chat?.provider !== provider) {
+      yield* chooseModelForNewChats({ provider, model: null });
+    }
+  }
+  return problem;
+});

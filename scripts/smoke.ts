@@ -227,6 +227,12 @@ async function tryApp(
     }
   });
 
+  await step("without an AI, the chat page offers to connect one", async () => {
+    await page.getByRole("button", { name: "Use Claude" }).waitFor();
+    await page.getByRole("button", { name: "Use Grok" }).waitFor();
+    assert.equal(await page.getByRole("textbox", { name: "Message" }).count(), 0);
+  });
+
   await step("the settings change the theme", async () => {
     await page.goto("/data?settings=appearance");
     await page.getByRole("button", { name: "Dark", exact: true }).click();
