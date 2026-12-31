@@ -9,6 +9,7 @@ import { startServer, type Server } from "@clanki/server-process";
 import { answerUpdateRequest } from "@clanki/server-process/updates";
 
 import { deleteCopy, restoreDatabase, saveDatabase } from "./database-copy.ts";
+import { showMenuBarIcon } from "./menu-bar.ts";
 import { currentVersion, describeVersion, home, ownVersion, serverLog } from "./paths.ts";
 import { watchForUpdates } from "./updates.ts";
 
@@ -104,6 +105,7 @@ async function stop() {
 process.on("SIGTERM", () => void stop());
 process.on("SIGINT", () => void stop());
 
+showMenuBarIcon();
 try {
   let current: Server | undefined;
   server = start(ownVersion);

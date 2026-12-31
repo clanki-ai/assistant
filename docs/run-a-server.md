@@ -38,6 +38,9 @@ folder out. For another place, set `CLANKI_HOME` when you run the install script
 You can also install the desktop app on that computer. It opens the Clanki that runs there. On a Mac
 without Clanki, "Use this computer" in the app installs it the same way.
 
+On a Mac, the icon of Clanki in the menu bar shows that it runs. "Stop Clanki" there stops it until you
+log in again, open the desktop app or run `clanki setup`.
+
 ## Update
 
 Clanki downloads new versions by itself, and installs them between 3:00 and 5:00 at night, in the time

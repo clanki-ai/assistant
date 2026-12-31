@@ -9,6 +9,10 @@ in use. The programs find the data folder by where they are themselves. `clanki 
 for launchd or systemd that runs `src/launcher.ts`, which starts the server as its child. The other
 commands need the database, so `scripts/clanki.ts` of the server has them.
 
+On a Mac the launcher also shows an icon in the menu bar, with `src/menu-bar.swift`. That program ends
+with the launcher, so there is only an icon while Clanki runs. Building it needs Xcode or its command line
+tools.
+
 Most versions share one Node, by hard links. A release therefore has two archives for each system:
 `install.sh` gets the one without Node when the version in use has the Node that it needs. Every version
 still has all its files, so deleting one never breaks another.
