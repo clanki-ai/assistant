@@ -1,12 +1,11 @@
 import { BUILTIN_TOOL_NAMES } from "@anthropic-ai/claude-agent-sdk";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
-import * as Result from "effect/Result";
 import { z } from "zod";
 
-import { foreignToolError } from "../errors.ts";
+import { foreignToolError, ProviderUnavailable } from "../errors.ts";
 import type { Block, SearchResults, WebSearch } from "../session.ts";
-import { parseSupportedVersion } from "./program.ts";
+import { isSupportedVersion } from "./program.ts";
 
 export const SERVER_NAME = "clanki";
 const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
@@ -175,9 +174,10 @@ export class ClaudeGuard {
 
   checkMessage(message: SDKMessage): boolean {
     if (message.type === "system" && message.subtype === "init") {
-      const version = parseSupportedVersion(message.claude_code_version);
-      if (Result.isFailure(version)) {
-        this.block(version.failure);
+      if (!isSupportedVersion(message.claude_code_version)) {
+        this.block(
+          new ProviderUnavailable("Claude Code was replaced by a version that is too old."),
+        );
       }
       for (const tool of message.tools) {
         this.checkTool(tool);

@@ -7,6 +7,8 @@ const problemFields = {
   program: Schema.optionalKey(programSchema),
 };
 
+const providerSetupSchema = Schema.Literals(["install", "update"]);
+
 export const providerStatusSchema = Schema.Union([
   Schema.Struct({
     state: Schema.Literal("ready"),
@@ -16,8 +18,14 @@ export const providerStatusSchema = Schema.Union([
     expiresAt: Schema.optionalKey(Schema.DateFromString),
   }),
   Schema.Struct({ state: Schema.Literal("signed-out"), ...problemFields }),
-  Schema.Struct({ state: Schema.Literal("unavailable"), ...problemFields }),
+  Schema.Struct({
+    state: Schema.Literal("unavailable"),
+    ...problemFields,
+    /** What Clanki can do about it, when the owner asks. */
+    setup: Schema.optionalKey(providerSetupSchema),
+  }),
   Schema.Struct({ state: Schema.Literal("unknown"), ...problemFields }),
 ]);
 
+export type ProviderSetup = typeof providerSetupSchema.Type;
 export type ProviderStatus = typeof providerStatusSchema.Type;

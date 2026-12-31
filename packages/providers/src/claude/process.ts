@@ -33,6 +33,19 @@ export const endProcess = Effect.fnUntraced(function* (child: ChildProcess) {
   }
 });
 
+/** For a process that was started as `detached`. */
+export const endProcessGroup = Effect.fnUntraced(function* (child: ChildProcess) {
+  const { pid } = child;
+  if (pid === undefined || child.exitCode !== null || child.signalCode !== null) {
+    return;
+  }
+  process.kill(-pid);
+  if (!(yield* endsInTime(child))) {
+    process.kill(-pid, "SIGKILL");
+    yield* processEnd(child);
+  }
+});
+
 export const startProcess = <Child extends ChildProcess>(start: () => Child) =>
   Effect.acquireRelease(
     Effect.try({

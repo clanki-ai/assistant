@@ -8,6 +8,7 @@ import {
   startSignIn,
   submitSignInCode,
 } from "@clanki/client/data/ai-provider";
+import { useProviderSetup } from "@clanki/client/provider-setup";
 import { useMutation } from "@clanki/client/react";
 import type { ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas";
 import { BodyText } from "#/components/body-text.tsx";
@@ -49,11 +50,33 @@ export function ProviderAccount({ provider }: { provider: ProviderInfo }) {
     return () => stopWaiting();
   }, [url]);
 
+  const setup = useProviderSetup(provider);
   const signInWith = (method: string | null) => start.run({ provider: name, method });
   const [usual] = signInMethods;
 
   return (
-    <InfoRow title={displayName} detail={describeStatus(status)}>
+    <InfoRow
+      title={displayName}
+      detail={
+        setup.isInstalling
+          ? "Installing. This can take a few minutes, and goes on when you leave this page."
+          : describeStatus(status)
+      }
+    >
+      <ErrorAlert title={`Could not set up ${displayName}`} error={setup.error} />
+      <ErrorAlert title="Could not cancel" error={setup.cancelError} />
+      {setup.setup ? (
+        <Button
+          isPrimary
+          isSmall
+          label={setup.label}
+          isDisabled={setup.isStarting}
+          onPress={() => setup.start()}
+        />
+      ) : null}
+      {setup.isInstalling ? (
+        <Button isSmall label="Cancel" isDisabled={setup.isCancelling} onPress={setup.cancel} />
+      ) : null}
       {status.state === "ready" ? <ProviderLimits provider={name} /> : null}
       {start.error ? <ErrorAlert title="Could not start the sign-in" error={start.error} /> : null}
       {wait.error ? <ErrorAlert title="Could not sign in" error={wait.error} /> : null}
@@ -73,7 +96,7 @@ export function ProviderAccount({ provider }: { provider: ProviderInfo }) {
             cancel.run(name);
           }}
         />
-      ) : status.state === "signed-out" ? (
+      ) : status.state === "signed-out" && !setup.isInstalling ? (
         <Button
           isPrimary
           isSmall

@@ -11,7 +11,6 @@ import type { ProviderStatus } from "@clanki/contracts/providers/status";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import { z } from "zod";
 
 import { ProviderFailed, ProviderUnavailable, SignInRequired } from "../errors.ts";
@@ -59,6 +58,9 @@ export function createClaudeEnvironment(extra: Record<string, string>): Record<s
   return { ...Object.fromEntries(passed), ...extra };
 }
 
+const PROGRAM_NAME = process.platform === "win32" ? "claude.exe" : "claude";
+const getInstallerDirectory = () => join(homedir(), ".local", "bin");
+
 const canExecute = (path: string) =>
   Effect.promise(() =>
     access(path, constants.X_OK).then(
@@ -69,44 +71,36 @@ const canExecute = (path: string) =>
 
 /** @internal Exported for its tests. */
 export const findProgram = Effect.gen(function* () {
-  const name = process.platform === "win32" ? "claude.exe" : "claude";
   const directories = [
     ...(process.env.PATH ?? "").split(delimiter),
-    // Where Anthropic's installer and Homebrew put it. An app opened from the Finder, like every
+    getInstallerDirectory(),
+    // Where Homebrew puts it. An app opened from the Finder, like every
     // service, does not get the PATH of a shell.
-    join(homedir(), ".local", "bin"),
     "/opt/homebrew/bin",
     "/usr/local/bin",
   ];
   for (const directory of directories.filter(Boolean)) {
-    const path = join(directory, name);
+    const path = join(directory, PROGRAM_NAME);
     if (yield* canExecute(path)) {
       return path;
     }
   }
   return yield* Effect.fail(
-    new ProviderUnavailable(
-      "Claude Code is not installed on the computer that runs Clanki. Install it there from claude.com/claude-code.",
-    ),
+    new ProviderUnavailable("Claude is not set up. Set it up in Settings, under AI.", {
+      setup: "install",
+    }),
   );
 });
 
-export function parseSupportedVersion(output: string): Result.Result<string, ProviderUnavailable> {
-  const version = output.trim().split(/\s/)[0] ?? "";
+const TOO_OLD = "Claude Code on the computer that runs Clanki is too old.";
+
+export function isSupportedVersion(version: string): boolean {
   const [major = 0, minor = 0, patch = 0] = version.split(/[.-]/).map(Number);
   const [oldestMajor, oldestMinor, oldestPatch] = OLDEST_VERSION;
-  if (major === oldestMajor && minor === oldestMinor && patch >= oldestPatch) {
-    return Result.succeed(version);
+  if (major !== oldestMajor) {
+    return major > oldestMajor;
   }
-  const oldest = OLDEST_VERSION.join(".");
-  const isNewer = major > oldestMajor || (major === oldestMajor && minor > oldestMinor);
-  return Result.fail(
-    new ProviderUnavailable(
-      isNewer
-        ? `Clanki does not work with Claude Code ${version} yet. Update Clanki, and try again.`
-        : `Claude Code on the computer that runs Clanki is too old. Install version ${oldest} or later there from claude.com/claude-code.`,
-    ),
-  );
+  return minor === oldestMinor ? patch >= oldestPatch : minor > oldestMinor;
 }
 
 const runProgram = Effect.fnUntraced(function* (
@@ -139,7 +133,18 @@ export const openClaude = Effect.fnUntraced(function* (options: {
   if (exitCode !== 0) {
     return yield* Effect.fail(new ProviderUnavailable(DOES_NOT_START));
   }
-  const version = yield* Effect.fromResult(parseSupportedVersion(output));
+  const version = output.trim().split(/\s/)[0] ?? "";
+  if (!isSupportedVersion(version)) {
+    return yield* Effect.fail(
+      path === join(getInstallerDirectory(), PROGRAM_NAME)
+        ? new ProviderUnavailable(`${TOO_OLD} Update it in Settings, under AI.`, {
+            setup: "update",
+          })
+        : new ProviderUnavailable(
+            `${TOO_OLD} Update it to version ${OLDEST_VERSION.join(".")} or later, in the way it was installed.`,
+          ),
+    );
+  }
   const program: ClaudeProgram = { path, version, env };
   return program;
 });

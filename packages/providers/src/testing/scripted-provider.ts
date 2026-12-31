@@ -13,6 +13,7 @@ export function createScriptedProvider(script: {
   runTurn?: (turn: Turn, signal: AbortSignal) => Promise<void>;
   generate?: (options: GenerateOptions) => Promise<unknown>;
   signIn?: (options: SignInOptions) => Promise<void>;
+  install?: AiProvider["install"];
   status?: AiProvider["status"];
   limits?: AiProvider["limits"];
 }): AiProvider {
@@ -28,6 +29,7 @@ export function createScriptedProvider(script: {
       { id: "api", name: "API" },
     ],
     status: script.status ?? Effect.succeed({ state: "ready" }),
+    install: script.install ?? null,
     signIn: (options) => Effect.promise(async () => script.signIn?.(options)),
     signOut: Effect.void,
     models: Effect.succeed([]),

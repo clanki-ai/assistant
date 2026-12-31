@@ -107,6 +107,12 @@ export const modelsApi = defineApi("/api/ai-provider/$provider/models", {
 export const usageLimitsApi = defineApi("/api/ai-provider/$provider/limits", {
   GET: readEndpoint({ data: usageLimitsSchema, topics: "none" }),
 });
+/** Of the program that an AI needs. `GET` waits until it is over. */
+export const installApi = defineApi("/api/ai-provider/$provider/install", {
+  GET: readEndpoint({ data: Schema.Struct({ installed: isTrue }), topics: "none" }),
+  POST: endpoint({ data: Schema.Struct({ started: isTrue }) }),
+  DELETE: endpoint({ data: Schema.Struct({ cancelled: isTrue }) }),
+});
 /** `GET` waits until the sign-in is over. */
 export const signInApi = defineApi("/api/ai-provider/$provider/sign-in", {
   GET: readEndpoint({ data: Schema.Struct({ signedIn: isTrue }), topics: "none" }),

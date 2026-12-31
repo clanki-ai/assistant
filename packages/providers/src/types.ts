@@ -151,6 +151,8 @@ export type AiProvider = {
   readonly needsSignInCode: boolean;
   readonly signInMethods: readonly SignInMethod[];
   readonly status: Effect.Effect<ProviderStatus>;
+  /** Installs or updates the program that it needs. Null when it needs none. */
+  readonly install: Effect.Effect<void, AiError> | null;
   signIn: (options: SignInOptions) => Effect.Effect<void, AiError>;
   readonly signOut: Effect.Effect<void, ProviderUnavailable>;
   readonly models: Effect.Effect<ProviderModel[], ProviderUnavailable | SignInRequired>;

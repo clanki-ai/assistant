@@ -29,6 +29,7 @@ import {
   SignInRequired,
   StepLimitReached,
 } from "../errors.ts";
+import type { ProviderSetup, ProviderStatus } from "@clanki/contracts/providers/status";
 import { runUntil } from "../run-until.ts";
 import { createSession } from "../session.ts";
 import type { Turn } from "../session.ts";
@@ -52,6 +53,7 @@ import {
   SERVER_NAME,
   toAppToolName,
 } from "./lockdown.ts";
+import { runInstaller } from "./install.ts";
 import { askThroughClaude } from "./questions.ts";
 import { endProcess, endsInTime } from "./process.ts";
 import {
@@ -71,6 +73,12 @@ export type ClaudeOptions = {
 };
 
 const MAX_ERROR_OUTPUT = 2_000;
+/** Next to the button that does it. */
+const SETUP_MESSAGES = {
+  install:
+    "You need a paid Claude plan or an Anthropic Console account. This installs Claude Code, a free program from Anthropic, on the computer that runs Clanki.",
+  update: "Claude Code on the computer that runs Clanki is too old.",
+} satisfies Record<ProviderSetup, string>;
 const LIMITS_LIMIT = "15 seconds";
 
 const callMetaSchema = z.object({ "claudecode/toolUseId": z.string() });
@@ -388,7 +396,22 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
 
     status: open.pipe(
       Effect.flatMap(readClaudeStatus),
-      Effect.catchTag("ProviderUnavailable", reportUnavailable),
+      Effect.catchTag("ProviderUnavailable", (error) =>
+        error.setup
+          ? Effect.succeed<ProviderStatus>({
+              state: "unavailable",
+              message: SETUP_MESSAGES[error.setup],
+              setup: error.setup,
+            })
+          : reportUnavailable(error),
+      ),
+    ),
+    install: open.pipe(
+      Effect.catchIf(
+        (error) => error.setup !== undefined,
+        () => Effect.andThen(runInstaller, open),
+      ),
+      Effect.asVoid,
     ),
     signIn: (signIn) => Effect.flatMap(open, (program) => signInToClaude(program, signIn)),
     signOut: Effect.flatMap(open, signOutOfClaude),

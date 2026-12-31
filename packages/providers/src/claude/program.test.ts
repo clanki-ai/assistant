@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -22,6 +22,11 @@ const openSession = (provider: AiProvider) =>
     tools: [],
     toolCalls: new MemoryToolCallStore(),
   });
+
+async function createOldProgram(folder: string) {
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, "claude"), "#!/bin/sh\necho 2.1.100\n", { mode: 0o755 });
+}
 
 describe("the claude program", () => {
   let directory: string;
@@ -62,7 +67,16 @@ describe("the claude program", () => {
       { timeout: 20_000 },
     );
 
-  it.each(["2.1.100 (Claude Code)", "1.0.400", "2.2.0", "3.0.0", "nonsense"])(
+  it.each(["2.1.400 (Claude Code)", "2.2.0", "3.0.0"])(
+    "is used in version %s, which can be newer than Clanki",
+    async (version) => {
+      const provider = await createProvider(`echo '{"loggedIn":true}'`, { version });
+
+      await expect(Effect.runPromise(provider.status)).resolves.toMatchObject({ state: "ready" });
+    },
+  );
+
+  it.each(["2.1.100 (Claude Code)", "2.0.999", "1.0.400", "nonsense"])(
     "is not used in version %s, which may ignore a part of the lockdown",
     async (version) => {
       const provider = await createProvider("exit 1", { version });
@@ -72,6 +86,94 @@ describe("the claude program", () => {
       });
     },
   );
+
+  /** The download is a script of ours, for a home folder with a version that is too old. */
+  async function createInstalled(download: string) {
+    const programs = join(directory, "programs");
+    await mkdir(programs);
+    await writeFile(join(programs, "curl"), `#!/bin/sh\n${download}\n`, { mode: 0o755 });
+    vi.stubEnv("HOME", directory);
+    vi.stubEnv("PATH", `${programs}:/usr/bin:/bin`);
+    await createOldProgram(join(directory, ".local/bin"));
+    const { install, ...provider } = createClaudeProvider({ dataDirectory: directory });
+    if (!install) {
+      throw new Error("Claude has a program to install.");
+    }
+    return { ...provider, install };
+  }
+
+  describe("from the installer of Anthropic", () => {
+    it("replaces a version that is too old", async () => {
+      const provider = await createInstalled(`cat <<'END'
+cat > ~/.local/bin/claude <<'CLAUDE'
+#!/bin/sh
+if [ "$1" = "--version" ]; then echo 2.2.0; else echo '{"loggedIn":false}'; fi
+CLAUDE
+END`);
+      await expect(Effect.runPromise(provider.status)).resolves.toMatchObject({ setup: "update" });
+
+      await Effect.runPromise(provider.install);
+
+      await expect(Effect.runPromise(provider.status)).resolves.toMatchObject({
+        state: "signed-out",
+        program: { version: "2.2.0" },
+      });
+    });
+
+    it("does not replace one that was installed another way", async () => {
+      const provider = await createInstalled("touch ~/downloaded");
+      await createOldProgram(join(directory, "programs"));
+
+      const status = await Effect.runPromise(provider.status);
+      expect(status).toMatchObject({ state: "unavailable" });
+      expect(status).not.toHaveProperty("setup");
+      await expect(Effect.runPromise(provider.install)).rejects.toMatchObject({
+        code: "unavailable",
+      });
+      await expect(access(join(directory, "downloaded"))).rejects.toThrow("ENOENT");
+    });
+
+    it.each([
+      { says: "curl: (6) Could not resolve host: claude.ai", exit: 6, message: /online/ },
+      {
+        says: "curl: (22) The requested URL returned error: 403",
+        exit: 22,
+        message: /not be available in the country/,
+      },
+      { says: "ENOSPC: no space left on device", exit: 1, message: /disk .* is full/ },
+      {
+        says: "curl: (56) Failure writing output to destination, passed 16285 returned 0",
+        exit: 1,
+        message: /disk .* is full/,
+      },
+      { says: "This usually means the system ran out of memory.", exit: 137, message: /memory/ },
+      { says: "Some trouble in /home/jane", exit: 1, message: /did not finish/ },
+    ])("tells in our own words what went wrong: $says", async ({ says, exit, message }) => {
+      const provider = await createInstalled(`echo '${says}' >&2; exit ${exit}`);
+
+      const error = await Effect.runPromise(Effect.flip(provider.install));
+
+      expect(error.message).toMatch(message);
+      expect(`${error.message} ${String(error.cause)}`).not.toContain("jane");
+    });
+
+    it.effect("leaves nothing running when it is cancelled", () =>
+      Effect.gen(function* () {
+        const { install } = yield* Effect.promise(() =>
+          createInstalled(`echo $$ > '${directory}/pid'; sleep 60`),
+        );
+        const installing = yield* Effect.forkChild(install);
+        const pid = yield* Effect.promise(readPid);
+
+        yield* inFastTime(Fiber.interrupt(installing));
+
+        // The system still has to clear it away.
+        yield* Effect.promise(() =>
+          vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow("ESRCH")),
+        );
+      }),
+    );
+  });
 
   it("is reported as unavailable when it is missing", async () => {
     const provider = createClaudeProvider({
