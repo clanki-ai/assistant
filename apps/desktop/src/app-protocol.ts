@@ -31,10 +31,10 @@ export function registerAppScheme(protocol: Protocol): void {
 export function serveLocalPage(
   protocol: Protocol,
   getPageOrigin: () => string,
-  answer: (request: Request) => Response | null,
+  answer: (request: Request) => Promise<Response | null>,
 ): void {
-  protocol.handle(SCHEME, (request) => {
-    const response = answer(request) ?? new Response("Not found", { status: 404 });
+  protocol.handle(SCHEME, async (request) => {
+    const response = (await answer(request)) ?? new Response("Not found", { status: 404 });
     response.headers.set("access-control-allow-origin", getPageOrigin());
     return response;
   });

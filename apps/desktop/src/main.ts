@@ -20,6 +20,7 @@ import {
   DESKTOP_APP_ORIGIN,
   desktopAppUpdateApi,
   desktopConnectionApi,
+  desktopLoginStartApi,
   desktopServerChoiceApi,
   lookForAppUpdateApi,
 } from "@clanki/contracts/api/desktop";
@@ -30,6 +31,7 @@ import { createConnection, type Problem } from "./connection.ts";
 import { parseEnvironment } from "./environment.ts";
 import { stayHidden } from "./hidden.ts";
 import { hasInstalledServer, startInstalledServer } from "./installed-server.ts";
+import { createLoginStart } from "./login-start.ts";
 import { getMenuTemplate } from "./menu.ts";
 import { findLink, isConnectLink } from "./pairing-link.ts";
 import { loadOrPickPort } from "./port.ts";
@@ -47,6 +49,7 @@ import { locateServer } from "./server-location.ts";
 import { createSetup } from "./setup.ts";
 import { InvalidSettings, openDesktopSettings } from "./settings.ts";
 import { log } from "@clanki/contracts/log";
+import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
 import { startServer, type Server } from "@clanki/server-process";
 import { answerUpdateRequest } from "@clanki/server-process/updates";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
@@ -88,7 +91,20 @@ let tailscale: ReturnType<typeof createTailscaleSwitch> | undefined;
 /** Only an installed app has them. */
 let updates: Updates | null = null;
 let quitting = false;
+/** Not after a start at login, until the user opens the app. */
+let opensWindow = true;
 let failing = false;
+
+/** From source it would start Electron, and a hidden app is a test, which must not change this Mac. */
+const loginStart =
+  app.isPackaged && !hidden
+    ? createLoginStart({
+        app,
+        file: join(profile, "login-start"),
+        openSystemSettings: () =>
+          openExternal("x-apple.systempreferences:com.apple.LoginItems-Settings.extension"),
+      })
+    : null;
 
 /** That of the top bar of the page. */
 const TITLE_BAR_HEIGHT = 48;
@@ -130,6 +146,7 @@ function focus(target: BrowserWindow): void {
 }
 
 function openWindow(): void {
+  opensWindow = true;
   const open = window ?? setupWindow;
   if (open) {
     focus(open);
@@ -191,7 +208,9 @@ function showSource(next: Source): void {
   window = undefined;
   setupWindow = undefined;
   updateMenu();
-  openWindow();
+  if (opensWindow) {
+    openWindow();
+  }
   previous?.destroy();
   setup?.destroy();
 }
@@ -324,6 +343,13 @@ async function openLocalServer(): Promise<void> {
     await fail("Clanki could not start", error);
     return;
   }
+  if (isInstalled) {
+    // That server starts by itself.
+    loginStart?.suspend();
+  } else if (loginStart && app.isInApplicationsFolder()) {
+    // Not from the disk image, which is gone after a restart.
+    loginStart.setUp();
+  }
   showSource({ origin, session: own });
 }
 
@@ -359,6 +385,7 @@ async function connect(link: PairingLink): Promise<void> {
   window?.destroy();
   await leavePrevious();
   await stopOwnServer();
+  loginStart?.suspend();
   await openConnection();
 }
 
@@ -424,7 +451,24 @@ function answerAppUpdate(request: Request): Response | null {
   return Response.json({ data });
 }
 
-function answerLocalPage(request: Request): Response | null {
+async function answerLoginStart(request: Request): Promise<Response> {
+  if (!loginStart || !server) {
+    return Response.json({ data: null });
+  }
+  if (request.method === "PUT") {
+    const { body } = desktopLoginStartApi.endpoints.PUT;
+    try {
+      const { isOn } = parseUnknown(body, parseJsonRecord(await request.text()), "Send a choice");
+      loginStart.change(isOn);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return Response.json({ error: { code: "not_changed", message } }, { status: 400 });
+    }
+  }
+  return Response.json({ data: { isOn: loginStart.isOn() } });
+}
+
+async function answerLocalPage(request: Request): Promise<Response | null> {
   switch (`${request.method} ${new URL(request.url).pathname}`) {
     case `POST ${desktopServerChoiceApi.path}`:
       if (devServerUrl) {
@@ -433,6 +477,9 @@ function answerLocalPage(request: Request): Response | null {
       }
       openSetup();
       return new Response(null, { status: 204 });
+    case `GET ${desktopLoginStartApi.path}`:
+    case `PUT ${desktopLoginStartApi.path}`:
+      return answerLoginStart(request);
     default:
       return answerAppUpdate(request);
   }
@@ -502,7 +549,9 @@ async function start(): Promise<void> {
   isUndecided =
     !connection.exists() && !hasInstalledServer(home) && !existsSync(join(home, "data"));
   if (!isUndecided) {
+    opensWindow = !app.getLoginItemSettings().wasOpenedAtLogin;
     await switchServer(connection.exists() ? openConnection : openLocalServer);
+    opensWindow = true;
   }
   hasStarted = true;
   if (openedLink || isUndecided) {

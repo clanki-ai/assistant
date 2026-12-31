@@ -1,10 +1,16 @@
 import { useState } from "react";
 
-import { leaveOtherComputer, openServerChoice } from "@clanki/client/data/desktop";
-import { useMutation } from "@clanki/client/react";
+import {
+  leaveOtherComputer,
+  loginStartQuery,
+  openServerChoice,
+  switchLoginStart,
+} from "@clanki/client/data/desktop";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
+import { SwitchItem } from "#/components/settings/SwitchItem.tsx";
 import { Button } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 
@@ -12,7 +18,14 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/co
 export function ServerChoice({ isElsewhere }: { isElsewhere: boolean }) {
   return (
     <SettingsGroup title="Where Clanki runs">
-      {isElsewhere ? <Elsewhere /> : <ThisComputer />}
+      {isElsewhere ? (
+        <Elsewhere />
+      ) : (
+        <>
+          <ThisComputer />
+          <LoginStart />
+        </>
+      )}
     </SettingsGroup>
   );
 }
@@ -35,6 +48,24 @@ function ThisComputer() {
         </Button>
       </ItemActions>
     </Item>
+  );
+}
+
+function LoginStart() {
+  const { data: state, error } = useQuery(loginStartQuery());
+  const flip = useMutation(switchLoginStart);
+
+  return state === null ? null : (
+    <SwitchItem
+      title="Start when you log in"
+      description="Your automations and phone then also work after a restart. No window opens."
+      isOn={state?.isOn}
+      isChanging={flip.isPending}
+      onChange={flip.run}
+    >
+      <ErrorAlert title="Could not check this" error={error} />
+      <ErrorAlert title="Could not change this" error={flip.error} />
+    </SwitchItem>
   );
 }
 

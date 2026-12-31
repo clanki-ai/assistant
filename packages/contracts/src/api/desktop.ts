@@ -37,6 +37,16 @@ export const desktopServerChoiceApi = defineApi("/api/desktop-server-choice", {
   POST: endpoint({ data: noContent }),
 });
 
+/** Null when it makes no difference, because this app does not run the server. */
+const loginStartSchema = Schema.NullOr(Schema.Struct({ isOn: Schema.Boolean }));
+
+/** Whether the app starts when the user logs in to this computer. */
+export const desktopLoginStartApi = defineApi("/api/desktop-login-start", {
+  // The user can also change it in System Settings.
+  GET: readEndpoint({ data: loginStartSchema, topics: "none" }),
+  PUT: endpoint({ body: strictStruct({ isOn: Schema.Boolean }), data: loginStartSchema }),
+});
+
 /** Tells where a link leads, for the question before it is used. */
 export const desktopLinkApi = defineApi("/api/desktop-link", {
   POST: endpoint({ body: linkSchema, data: Schema.Struct({ server: Schema.String }) }),

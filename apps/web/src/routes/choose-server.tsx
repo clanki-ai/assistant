@@ -87,7 +87,7 @@ function Welcome({ isStarting, onRunHere, onConnect }: WelcomeProps) {
           {isStarting ? "Starting Clanki…" : "Use this computer"}
         </Button>
         <p className="text-muted-foreground">
-          Clanki runs here, and works while this computer is on.
+          Clanki runs here while this computer is on, and starts when you log in.
         </p>
       </div>
       <div className="space-y-2">

@@ -6,11 +6,12 @@ import {
   desktopAppUpdateApi,
   desktopConnectionApi,
   desktopLinkApi,
+  desktopLoginStartApi,
   desktopServerChoiceApi,
   lookForAppUpdateApi,
 } from "@clanki/contracts/api/desktop";
 
-import { defineQuery, peek } from "../cache.ts";
+import { defineQuery, peek, show } from "../cache.ts";
 import type { Connection } from "../platform.ts";
 import { request, requestAt } from "../request.ts";
 import { desktopUpdateQuery, followLook, updateComputer } from "./account.ts";
@@ -49,6 +50,18 @@ export const updateServerAndApp = Effect.gen(function* () {
 });
 
 export const openServerChoice = requestAt(app, desktopServerChoiceApi, "POST");
+
+export const loginStartQuery = defineQuery(() => ({
+  load: requestAt(app, desktopLoginStartApi, "GET"),
+  staleAfter: 0,
+  // The user can change it in System Settings, next to this window.
+  refreshEvery: "3 seconds",
+}));
+
+export const switchLoginStart = (isOn: boolean) =>
+  requestAt(app, desktopLoginStartApi, "PUT", { body: { isOn } }).pipe(
+    Effect.tap((state) => show(loginStartQuery(), state)),
+  );
 
 /** From the pages of the server on the other computer. */
 export const leaveOtherComputer = requestAt(app, desktopConnectionApi, "DELETE");

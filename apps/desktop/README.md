@@ -4,6 +4,12 @@ The desktop app runs Clanki's server on your Mac and shows it in a window. With 
 [install.sh](../launcher/README.md) installed, it opens that one instead, and gets its address from
 `clanki start`. [AGENTS.md](../../AGENTS.md) says how to run it from source.
 
+## Start at login
+
+An app in the Applications folder that runs the server starts when you log in. "Start when you log in"
+in Settings, Account turns that off. macOS keeps that choice by the ID of the app, so a build with the ID of Clanki changes it for the installed
+app too. To try it out, build with another `appId`. A hidden app and one from source leave it alone.
+
 ## Build the installer
 
 ```bash
