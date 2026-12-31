@@ -42,7 +42,7 @@ export const desktopLinkApi = defineApi("/api/desktop-link", {
   POST: endpoint({ body: linkSchema, data: Schema.Struct({ server: Schema.String }) }),
 });
 
-/** The app itself, apart from the server that it shows. Null when the two get updated together. */
+/** The app itself, apart from the server that it shows. Null from source. */
 export const desktopAppUpdateApi = defineApi("/api/desktop-app-update", {
   GET: readEndpoint({ data: Schema.NullOr(desktopUpdateSchema), topics: "none" }),
   /** Starts the app again with the update. */

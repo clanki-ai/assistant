@@ -58,7 +58,7 @@ function Elsewhere() {
           disabled={leave.isPending}
           onClick={() => setIsConfirming(true)}
         >
-          {leave.isPending ? "Starting Clanki…" : "Use this computer"}
+          {leave.isPending ? "Setting up Clanki…" : "Use this computer"}
         </Button>
       </ItemActions>
       <ConfirmDialog

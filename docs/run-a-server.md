@@ -35,8 +35,8 @@ find `clanki`, use `~/.local/bin/clanki`.
 Your data is in `~/.clanki`, with Clanki itself in the folder `server` there. A backup can leave that
 folder out. For another place, set `CLANKI_HOME` when you run the install script.
 
-You can also install the desktop app on that computer. It opens the Clanki that runs there, which goes
-on when you close the app.
+You can also install the desktop app on that computer. It opens the Clanki that runs there. On a Mac
+without Clanki, "Use this computer" in the app installs it the same way.
 
 ## Update
 
@@ -49,6 +49,7 @@ Clanki goes back to the one you had, with your data as it was. You can also run 
 
 ## Settings and problems
 
-Clanki uses port 3000 on that computer. To change that, write `PORT=3001` in `~/.clanki/.env` and run
+Clanki uses port 3000 on that computer, or another one in `~/.clanki/.env` when the desktop app installed
+it. To change that, write `PORT=3001` in `~/.clanki/.env` and run
 `clanki setup`. [.env.example](../.env.example) has the other settings. When something does not work,
 look in `~/.clanki/logs/server.log`.

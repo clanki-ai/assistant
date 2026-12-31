@@ -159,10 +159,7 @@ export const switchAutomaticUpdates = (isAutomatic: boolean) =>
 /** Installing has taken more than a minute on a Mac. */
 const LONGEST_UPDATE_MS = 3 * 60_000;
 
-/**
- * Ends once the new version answers, or the old one with `hasFailed`. The desktop app closes before that
- * when the server is its own.
- */
+/** Ends once the new version answers, or the old one with `hasFailed`. */
 export const updateComputer = Effect.gen(function* () {
   const before = yield* installDesktopUpdate;
   yield* show(desktopUpdateQuery(), before);

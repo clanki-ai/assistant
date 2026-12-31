@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 
+import { getConfig } from "#/config/index.ts";
 import { log } from "@clanki/contracts/log";
 import { appSettings } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
@@ -13,7 +14,7 @@ import { JobRunner } from "@clanki/engine/jobs";
 import { hasRunningChats } from "#/lib/chats/index.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-import { canUpdateAtNight, runDesktopUpdate } from "./desktop-update.ts";
+import { runDesktopUpdate } from "./desktop-update.ts";
 
 /** Hours in the time zone that the owner chose. */
 const NIGHT = { from: 3, to: 5 };
@@ -70,7 +71,7 @@ const updateAtNight = Effect.gen(function* () {
 );
 
 export const startAutomaticUpdates = Effect.gen(function* () {
-  if (!canUpdateAtNight()) {
+  if (!getConfig().isInstalled) {
     return;
   }
   const { checking } = yield* AutomaticUpdates;

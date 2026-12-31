@@ -6,5 +6,5 @@ export { closeDatabase, initDatabase } from "./connection.ts";
 export { isDataDirectoryInUse, lockDataDirectory } from "./lock.ts";
 export { ensurePrivateDirectory } from "./private-file.ts";
 
-/** The build of the desktop app puts them in the same place, next to the folder of its bundle. */
+/** The build of an installed server puts them in the same place, next to the folder of its bundle. */
 export const migrationsFolder = join(import.meta.dirname, "../drizzle");

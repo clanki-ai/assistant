@@ -61,6 +61,16 @@ export function bundle(
   });
 }
 
+export function buildWeb(folder: string): Promise<void> {
+  return run(
+    "pnpm",
+    ["--filter", "@clanki/web", "exec", "vp", "build", "--outDir", folder],
+    repository,
+    // Blank settings win over the ones in `.env`: users must not report to whoever built this.
+    { VITE_SENTRY_DSN: "", SENTRY_AUTH_TOKEN: "" },
+  );
+}
+
 /** With its command `clanki`, the web app and what it needs from the registry, for this platform. */
 export async function buildServer(folder: string): Promise<void> {
   const dist = join(folder, "dist");
@@ -78,13 +88,7 @@ export async function buildServer(folder: string): Promise<void> {
       { "entity-query-process": "src/entity-query-process.ts" },
       dist,
     ),
-    run(
-      "pnpm",
-      ["--filter", "@clanki/web", "exec", "vp", "build", "--outDir", join(folder, "web")],
-      repository,
-      // Blank settings win over the ones in `.env`: users must not report to whoever built this.
-      { VITE_SENTRY_DSN: "", SENTRY_AUTH_TOKEN: "" },
-    ),
+    buildWeb(join(folder, "web")),
   ]);
   // `@clanki/db/startup` looks for them next to the folder of the bundle.
   cpSync(join(repository, "packages/db/drizzle"), join(folder, "drizzle"), { recursive: true });
@@ -105,8 +109,8 @@ export async function buildServer(folder: string): Promise<void> {
     ["install", "--prod", "--ignore-workspace", "--config.node-linker=hoisted"],
     folder,
   );
-  // The server downloads the program that runs the VM when it first needs it. In the desktop app we
-  // would have to sign it, and it takes 70 MB.
+  // The server downloads the program that runs the VM when it first needs it, because
+  // it takes 70 MB.
   const system = `${process.platform}-${process.arch}${process.platform === "linux" ? "-gnu" : ""}`;
   const runtime = join(folder, "node_modules/@superradcompany", `microsandbox-${system}`);
   for (const part of ["bin", "lib"]) {

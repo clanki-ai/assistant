@@ -16,8 +16,7 @@
     "@clanki/server-process": "workspace:*",
     "effect": "catalog:",
     "electron-updater": "6.8.11",
-    "ws": "8.23.4",
-    "zod": "^4.6.7"
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@clanki/bundle": "workspace:*",

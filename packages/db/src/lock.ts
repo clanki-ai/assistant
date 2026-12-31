@@ -48,7 +48,7 @@ export async function lockDataDirectory(
     client.close();
     if (error instanceof LibsqlError && error.code.startsWith("SQLITE_BUSY")) {
       throw new DataDirectoryInUseError(
-        `Another Clanki, the desktop app or a server, is using the data in ${directory}. Stop it first, or set CLANKI_HOME to use another folder.`,
+        `Another Clanki is using the data in ${directory}. Stop it first, or set CLANKI_HOME to use another folder.`,
         { cause: error },
       );
     }

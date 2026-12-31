@@ -6,8 +6,7 @@ it("offers developer tools only when run from source", () => {
   const options = {
     canConnect: true,
     isElsewhere: false,
-    onConnect: () => undefined,
-    onReturn: () => undefined,
+    onChoose: () => undefined,
     updateVersion: null,
     onUpdate: () => undefined,
   };
@@ -26,8 +25,7 @@ it("offers a downloaded update in the menu of the app", () => {
     isPackaged: true,
     canConnect: true,
     isElsewhere: true,
-    onConnect: () => undefined,
-    onReturn: () => undefined,
+    onChoose: () => undefined,
     onUpdate: () => undefined,
   };
   const withUpdate = JSON.stringify(getMenuTemplate({ ...options, updateVersion: "1.2.3" }));

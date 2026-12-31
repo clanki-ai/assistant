@@ -72,6 +72,13 @@ abd find role button click --name "Use this computer"   # it asks at the first s
 abd snapshot -i
 ```
 
+From source, the app has its own server, which stops with it. The packaged app installs Clanki as a
+service, like `clanki setup`. A user has only one, whatever `HOME` is, so do this only while
+`launchctl print gui/$(id -u)/ai.clanki.server` finds nothing: otherwise you stop that of the owner.
+Never turn on Tailscale there, because it is the real one. Build both, one after the other, and start
+the app with `HOME`, `CLANKI_HOME` and `CLANKI_DOWNLOAD_URL` as `apps/launcher/README.md` says. Run
+`clanki uninstall` with the same variables when you are done.
+
 For the native app, get a build and pair it with a new link of `pnpm try`. `device` is the
 `agent-device` command for a booted iPhone Simulator. `build:simulator` reuses the app of any worktree
 with the same native code. Otherwise it builds one, which takes minutes, after any other build on this
@@ -107,7 +114,7 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - A route handler returns an Effect of the plain data. Only for another status than 200 it returns
   `apiSuccess(data, 201)`, and for `notJson` a `Response`.
 - Parse unknown data (JSON, requests, responses, storage) with a schema and infer the types. No casts.
-  Use Effect Schema. Only the desktop app and `packages/providers` still have schemas in Zod.
+  Use Effect Schema. Only `packages/providers` still has schemas in Zod.
 - Show errors with `ErrorAlert`, next to what failed, with a title that names it. Data that failed to
   load must never look empty, so never write `data ?? []`.
 - Text in the app is short and free of jargon, for people who are not technical.
@@ -153,7 +160,6 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   public addresses. Data that goes in can still leave over the internet. Try it with
   `pnpm --filter @clanki/vm run-in-vm uname -a`, which first downloads some 300 MB.
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.
-- Server code must also run on the older Node inside Electron, which the types do not check.
 - `dependency-cruiser.config.ts` enforces which package may import which. Packages get settings and an
   error callback from `apps/server`: they never read the configuration or report to Sentry.
 - Behind portless the server sees `http:`, so redirect to paths, not full addresses. `pnpm smoke` does

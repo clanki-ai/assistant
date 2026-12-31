@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 
 /** Below the ports that systems hand out to outgoing connections. */
@@ -15,7 +14,7 @@ function isFree(port: number): Promise<boolean> {
   });
 }
 
-async function findFreePort(): Promise<number> {
+export async function findFreePort(): Promise<number> {
   for (let attempt = 0; attempt < 50; attempt++) {
     const port = FIRST_PORT + Math.floor(Math.random() * (LAST_PORT - FIRST_PORT));
     if (await isFree(port)) {
@@ -23,17 +22,4 @@ async function findFreePort(): Promise<number> {
     }
   }
   throw new Error(`No free port between ${FIRST_PORT} and ${LAST_PORT}.`);
-}
-
-/** Never moves from a port that is taken: browser storage, such as the theme, belongs to the address with it. */
-export async function loadOrPickPort(file: string): Promise<number> {
-  if (existsSync(file)) {
-    const port = Number(readFileSync(file, "utf8"));
-    if (Number.isInteger(port) && port >= 1024 && port <= 65_535) {
-      return port;
-    }
-  }
-  const port = await findFreePort();
-  writeFileSync(file, `${port}\n`);
-  return port;
 }

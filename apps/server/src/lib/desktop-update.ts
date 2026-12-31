@@ -10,9 +10,6 @@ import {
 
 import { askParent, type ParentError, tellParent } from "./parent.ts";
 
-/** The desktop app would close and open again in front of the user. */
-export const canUpdateAtNight = () => getConfig().hasUpdates && !getConfig().isDesktopApp;
-
 const ask = (action: DesktopUpdateRequest["action"]) =>
   askParent(
     desktopUpdateReplySchema,
@@ -24,13 +21,10 @@ const ask = (action: DesktopUpdateRequest["action"]) =>
 export const runDesktopUpdate = Effect.fnUntraced(function* (
   action: DesktopUpdateRequest["action"],
 ): Effect.fn.Return<DesktopUpdate | null, ParentError> {
-  if (!getConfig().hasUpdates) {
+  if (!getConfig().isInstalled) {
     return null;
   }
   const state = yield* ask(action);
-  if (!canUpdateAtNight()) {
-    return state;
-  }
   const { updates } = yield* loadSettings;
   return { ...state, isAutomatic: updates.isAutomatic ?? true };
 });

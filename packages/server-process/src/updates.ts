@@ -12,28 +12,27 @@ type Updates = {
   getVersion: () => string | null;
   getNotes: () => string | null;
   getReleasedAt: () => string | null;
-  hasFailed?: () => boolean;
+  hasFailed: () => boolean;
   isLooking: () => boolean;
   look: () => void;
   /** Stops the server. */
   install: () => void;
 };
 
-/** Without updates, which is from source, the answer is that there is none. */
 export function answerUpdateRequest(
   message: unknown,
-  current: string | null,
-  updates: Updates | null,
+  current: string,
+  updates: Updates,
 ): DesktopUpdateReply | null {
   if (parseOrNull(lookForUpdateSchema, message)) {
-    updates?.look();
+    updates.look();
     return null;
   }
   const request = parseOrNull(desktopUpdateRequestSchema, message);
   if (!request) {
     return null;
   }
-  if (request.action === "install" && updates) {
+  if (request.action === "install") {
     // After the reply, because this stops the server.
     setImmediate(updates.install);
   }
@@ -42,11 +41,11 @@ export function answerUpdateRequest(
     id: request.id,
     state: {
       current,
-      version: updates?.getVersion() ?? null,
-      notes: updates?.getNotes() ?? null,
-      releasedAt: updates?.getReleasedAt() ?? null,
-      isLooking: updates?.isLooking() ?? false,
-      ...(updates?.hasFailed ? { hasFailed: updates.hasFailed() } : {}),
+      version: updates.getVersion(),
+      notes: updates.getNotes(),
+      releasedAt: updates.getReleasedAt(),
+      isLooking: updates.isLooking(),
+      hasFailed: updates.hasFailed(),
     },
   };
 }

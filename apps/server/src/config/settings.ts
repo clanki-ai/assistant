@@ -35,9 +35,16 @@ const settingsSchema = Schema.Struct({
   ),
   /** For all of Clanki. Null follows the computer that it runs on. */
   timeZone: withDefault(Schema.NullOr(timeZoneNameSchema), null),
+  tailscale: withDefault(
+    Schema.Struct({
+      /** Whether phones reach this computer over Tailscale. Null means no. */
+      isOn: withDefault(Schema.NullOr(Schema.Boolean), null),
+    }),
+    {},
+  ),
   updates: withDefault(
     Schema.Struct({
-      /** Whether a server without the desktop app installs new versions itself. Null means yes. */
+      /** Whether it installs new versions itself. Null means yes. */
       isAutomatic: withDefault(Schema.NullOr(Schema.Boolean), null),
     }),
     {},

@@ -13,21 +13,20 @@ const ADDRESS = "https://mac.example.ts.net";
 const OFF = { isOn: false, address: null, problem: null };
 const ON = { isOn: true, address: ADDRESS, problem: null };
 
-const isDesktopApp = vi.fn<() => boolean>();
+const isInstalled = vi.fn<() => boolean>();
 vi.mock(import("#/config/index.ts"), async (importOriginal) => {
   const original = await importOriginal();
   const config = original.parseConfig({ CLANKI_HOME: "/nonexistent" });
-  return { ...original, getConfig: () => ({ ...config, isDesktopApp: isDesktopApp() }) };
+  return { ...original, getConfig: () => ({ ...config, isInstalled: isInstalled() }) };
 });
 
 setUpTestDatabase();
 beforeEach(() => {
-  isDesktopApp.mockReturnValue(true);
+  isInstalled.mockReturnValue(true);
 });
 afterEach(async () => {
   await stopServices();
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 type Action = "check" | "on" | "off";
@@ -129,52 +128,8 @@ it("checks again, less and less often, until it works or is turned off", async (
   expect(await countChecks(3_000)).toBe(0);
 });
 
-it("asks nothing once the desktop app is gone", async () => {
-  const send = vi.fn<() => void>();
-  const gone: unknown = Object.assign(Object.create(process), { connected: false, send });
-  vi.stubGlobal("process", gone);
-  await expect(runEffect(runTailscale("check"))).rejects.toThrow(
-    "The program that started Clanki is gone",
-  );
-  expect(send).not.toHaveBeenCalled();
-});
-
-it("takes only the answer to its own question, and waits 90 seconds for that", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const listeners = new Set<(message: unknown) => void>();
-  const send = vi.fn<(question: { id: number }) => void>();
-  const connected: unknown = Object.assign(Object.create(process), {
-    connected: true,
-    send,
-    on: (_name: string, listener: (message: unknown) => void) => listeners.add(listener),
-    off: (_name: string, listener: (message: unknown) => void) => listeners.delete(listener),
-  });
-  vi.stubGlobal("process", connected);
-  const reply = (id: number) => {
-    for (const listener of listeners) {
-      listener({ type: "tailscale", id, state: ON });
-    }
-  };
-
-  const answered = runEffect(runTailscale("on"));
-  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
-  const id = send.mock.lastCall?.[0].id ?? 0;
-  reply(id + 1);
-  expect(await runEffect(getPhoneAddress)).toBeNull();
-  reply(id);
-  expect(await answered).toStrictEqual(ON);
-  expect(await runEffect(getPhoneAddress)).toBe(ADDRESS);
-
-  const silent = runEffect(runTailscale("check")).catch((error: unknown) => error);
-  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
-  await vi.advanceTimersByTimeAsync(90_000);
-  expect(await silent).toMatchObject({ status: 504 });
-  expect(await runEffect(getPhoneAddress)).toBeNull();
-  expect(listeners.size).toBe(0);
-});
-
-it("does nothing without the desktop app", async () => {
-  isDesktopApp.mockReturnValue(false);
+it("does nothing from source", async () => {
+  isInstalled.mockReturnValue(false);
   expect(await run("on", ON)).toBeNull();
   expect(await runEffect(getPhoneAddress)).toBeNull();
 });

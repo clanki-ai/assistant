@@ -378,8 +378,9 @@ export default defineConfig({
       {
         // These read or set the environment of a process they start or are.
         files: [
-          "apps/desktop/src/{hidden,main}.ts",
+          "apps/desktop/src/{hidden,installed-server,main}.ts",
           "apps/server/src/config/index.ts",
+          "apps/server/src/lib/tailscale-serve.ts",
           "packages/bundle/src/index.ts",
           "packages/home/src/index.ts",
           "packages/providers/src/claude/{index,program}.ts",

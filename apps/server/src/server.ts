@@ -4,7 +4,7 @@ import { getConfig } from "#/config/index.ts";
 import { saveServerAddress, showWayIn } from "#/lib/server-address.ts";
 import { isApiPath, TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
 import { getTrustedOrigins } from "#/lib/phone-address.ts";
-import { stopTailscaleRetries as stopRetries } from "#/lib/tailscale.ts";
+import { releaseTailscale as release } from "#/lib/tailscale.ts";
 import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
 import { redirectFromLocalhost, rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
 import { startRuntime as start } from "#/lib/runtime.ts";
@@ -21,7 +21,7 @@ export const printWayIn = () => {
   saveServerAddress(getConfig());
   return runEffect(showWayIn);
 };
-export const stopTailscaleRetries = () => runEffect(stopRetries);
+export const releaseTailscale = () => runEffect(release);
 
 const answerApi = createApp(routes);
 

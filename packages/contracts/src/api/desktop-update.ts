@@ -11,11 +11,11 @@ export const desktopUpdateSchema = Schema.Struct({
   notes: Schema.NullOr(Schema.String),
   /** When it was released. Older launchers do not say. */
   releasedAt: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  /** Whether the last update went back to `current`. Only a server without the desktop app can. */
+  /** Whether the last update went back to `current`. */
   hasFailed: Schema.optionalKey(Schema.Boolean),
   /** Whether it looks for a newer version now, or downloads one. Older launchers do not say. */
   isLooking: Schema.optionalKey(Schema.Boolean),
-  /** Whether it installs new versions at night. Only a server without the desktop app can. */
+  /** Whether it installs new versions at night. */
   isAutomatic: Schema.optionalKey(Schema.Boolean),
 });
 export type DesktopUpdate = typeof desktopUpdateSchema.Type;
@@ -23,8 +23,8 @@ export type DesktopUpdate = typeof desktopUpdateSchema.Type;
 export const switchAutomaticUpdatesSchema = strictStruct({ isAutomatic: Schema.Boolean });
 
 /**
- * What the server asks the desktop app, or the launcher of a server without it. That launcher can be
- * older than the server, so it must keep understanding this.
+ * What the server asks its launcher, which can be older than the server, so it must keep understanding
+ * this.
  */
 export const desktopUpdateRequestSchema = strictStruct({
   type: Schema.Literal("update"),

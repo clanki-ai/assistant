@@ -29,14 +29,14 @@ export type ParentError = ParentGone | ParentSilent;
 
 /** `@clanki/server-process` reads these. */
 export function tellParent(message: "migrating" | "migrated" | LookForUpdate): void {
-  if (getConfig().hasUpdates && process.connected) {
+  if (getConfig().isInstalled && process.connected) {
     process.send?.(message);
   }
 }
 
 let lastId = 0;
 
-/** Asks the desktop app or launcher that started this server, and waits for the reply with the same `type`. */
+/** Asks the launcher that started this server, and waits for the reply with the same `type`. */
 export function askParent<State>(
   replySchema: Schema.Codec<{ readonly id: number; readonly state: State }, unknown>,
   makeRequest: (id: number) => Serializable,
