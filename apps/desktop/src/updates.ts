@@ -27,6 +27,8 @@ type Options = {
   /** A Mac that slept can have missed its check. */
   onWake: (check: () => void) => void;
   onDownloaded: () => void;
+  /** Right before the app quits for it. */
+  onInstall: () => void;
 };
 
 export type Updates = ReturnType<typeof watchForUpdates>;
@@ -35,7 +37,7 @@ export type Updates = ReturnType<typeof watchForUpdates>;
  * Downloads a newer version without asking. The updater installs it when the app quits, so
  * `install()` only makes that happen now, and opens the app again.
  */
-export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options) {
+export function watchForUpdates({ updater, feed, onWake, onDownloaded, onInstall }: Options) {
   let version: string | null = null;
   let notes: string | null = null;
   let releasedAt: string | null = null;
@@ -78,6 +80,7 @@ export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options
     look: check,
     install: () => {
       if (version !== null) {
+        onInstall();
         updater.quitAndInstall();
       }
     },

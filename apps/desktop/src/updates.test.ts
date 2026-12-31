@@ -37,6 +37,7 @@ function start(feed: string | null = null) {
       wake.check = check;
     },
     onDownloaded,
+    onInstall: () => {},
   });
   const download = (version: string) =>
     downloaded.tell({

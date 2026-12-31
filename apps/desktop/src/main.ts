@@ -53,6 +53,7 @@ import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
 import { startServer, type Server } from "@clanki/server-process";
 import { answerUpdateRequest } from "@clanki/server-process/updates";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
+import { createTray, type ServerTray } from "./tray.ts";
 import { type Updates, watchForUpdates } from "./updates.ts";
 import { createVault, hasKeychain } from "./vault.ts";
 
@@ -90,6 +91,10 @@ let server: Server | undefined;
 let tailscale: ReturnType<typeof createTailscaleSwitch> | undefined;
 /** Only an installed app has them. */
 let updates: Updates | null = null;
+/** While this app runs the server, which then goes on after the user quits. Only of an installed app. */
+let tray: ServerTray | undefined;
+/** The user stops Clanki, it restarts for an update, or the Mac shuts down. */
+let isLeaving = false;
 let quitting = false;
 /** Not after a start at login, until the user opens the app. */
 let opensWindow = true;
@@ -124,6 +129,7 @@ function createWindow(
     webPreferences: { ...webPreferences, session: windowSession, offscreen: hidden },
   });
   if (!hidden) {
+    void app.dock?.show();
     created.once("ready-to-show", () => created.show());
   }
   load(created, origin);
@@ -263,6 +269,18 @@ async function fail(message: string, error: unknown): Promise<void> {
   app.exit(1);
 }
 
+function leave(): void {
+  isLeaving = true;
+  app.quit();
+}
+
+/** Leaves only the icon in the menu bar. */
+function closeWindows(): void {
+  window?.destroy();
+  setupWindow?.destroy();
+  app.dock?.hide();
+}
+
 async function quitServer(): Promise<void> {
   quitting = true;
   await stopOwnServer();
@@ -272,6 +290,8 @@ async function quitServer(): Promise<void> {
 async function stopOwnServer(): Promise<void> {
   const stopping = server;
   server = undefined;
+  tray?.destroy();
+  tray = undefined;
   cutOff(session.defaultSession);
   await tailscale?.release();
   tailscale = undefined;
@@ -301,6 +321,15 @@ async function startOwnServer(): Promise<string> {
       answerUpdateRequest(message, app.isPackaged ? app.getVersion() : null, updates),
   });
   server = started;
+  if (app.isPackaged && !hidden) {
+    tray = createTray({
+      version: app.getVersion(),
+      onOpen: openWindow,
+      onUpdate: () => updates?.install(),
+      onStop: leave,
+    });
+    tray.showMenu(updates?.getVersion() ?? null);
+  }
   void started.exited.then(() => {
     cutOff(session.defaultSession);
     if (server === started) {
@@ -420,6 +449,7 @@ function updateMenu(): void {
     onUpdate: () => updates?.install(),
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  tray?.showMenu(updates?.getVersion() ?? null);
 }
 
 /** Its own server tells the page about the update of both. */
@@ -526,12 +556,20 @@ async function start(): Promise<void> {
         powerMonitor.on("resume", check);
       },
       onDownloaded: updateMenu,
+      onInstall: () => {
+        isLeaving = true;
+      },
     });
   }
   if (!app.isPackaged) {
     // From source, the bundle has the icon of Electron.
     app.dock?.setIcon(join(import.meta.dirname, "../assets/icon.png"));
   }
+  // Comes before the system asks to quit, which must not hold a shutdown or logout back.
+  powerMonitor.on("shutdown", () => {
+    isLeaving = true;
+  });
+  process.on("SIGTERM", leave);
   updateMenu();
   secureNavigation(
     app,
@@ -550,6 +588,9 @@ async function start(): Promise<void> {
     !connection.exists() && !hasInstalledServer(home) && !existsSync(join(home, "data"));
   if (!isUndecided) {
     opensWindow = !app.getLoginItemSettings().wasOpenedAtLogin;
+    if (!opensWindow) {
+      app.dock?.hide();
+    }
     await switchServer(connection.exists() ? openConnection : openLocalServer);
     opensWindow = true;
   }
@@ -603,6 +644,12 @@ if (app.requestSingleInstanceLock()) {
     // On macOS, the automations keep running without a window.
     if (process.platform !== "darwin") {
       app.quit();
+    }
+  });
+  app.on("before-quit", (event) => {
+    if (tray && !isLeaving) {
+      event.preventDefault();
+      closeWindows();
     }
   });
   app.on("will-quit", (event) => {

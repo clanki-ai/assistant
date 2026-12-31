@@ -10,6 +10,11 @@ An app in the Applications folder that runs the server starts when you log in. "
 in Settings, Account turns that off. macOS keeps that choice by the ID of the app, so a build with the ID of Clanki changes it for the installed
 app too. To try it out, build with another `appId`. A hidden app and one from source leave it alone.
 
+## Quit
+
+While an installed app runs the server, quitting only closes its windows, and Clanki goes on in the menu
+bar. "Stop Clanki" there stops it, and so does `kill`. An app from source just quits.
+
 ## Build the installer
 
 ```bash
@@ -46,7 +51,7 @@ one, which ends after a year.
 ## Updates
 
 An installed app looks for a newer release shortly after it starts, every hour and when the
-Mac wakes. It downloads one without asking, and installs it when the app quits. The button at the
+Mac wakes. It downloads one without asking, and installs it when Clanki stops. The button at the
 bottom of the sidebar shows the notes of the release and restarts to install it, and "Restart to
 Update" in the menu does that right away. Until then a check
 mark is there, with the version of the app as its tooltip.

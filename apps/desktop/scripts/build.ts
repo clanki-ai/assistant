@@ -27,8 +27,13 @@ const version = process.env.CLANKI_VERSION?.replace(/^v/, "") ?? "0.0.0";
 /** For the virtual machine of `packages/vm`. The app looks at the version of Darwin before it updates. */
 const OLDEST_MACOS = { version: "14.0", darwin: "23.0.0" };
 
+const TRAY_ICONS = ["trayTemplate.png", "trayTemplate@2x.png"];
+
 async function buildApp() {
   await bundle(desktop, { main: "src/main.ts" }, app, ["electron"]);
+  for (const icon of TRAY_ICONS) {
+    cpSync(join(desktop, "assets", icon), join(app, icon));
+  }
   writeManifest(app, {
     name: "clanki",
     productName: "Clanki",
@@ -56,7 +61,7 @@ await buildInstaller({
     directories: { output: installer },
     electronVersion: readVersion(dirname(require.resolve("electron/package.json"))),
     electronDist: dirname(electronApp),
-    files: ["main.mjs", "package.json"],
+    files: ["main.mjs", "package.json", ...TRAY_ICONS],
     // Not as `extraResources`, which leave `node_modules` out. Before signing, which covers its binaries.
     afterPack: ({ appOutDir }) => {
       const resources = join(appOutDir, "Clanki.app/Contents/Resources");
