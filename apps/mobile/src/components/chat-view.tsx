@@ -380,11 +380,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
               marginBottom: footerHeight,
             }}
           >
-            {needsAi ? (
-              <ConnectAi providers={providers.data} />
-            ) : chatId === null ? (
-              <Welcome />
-            ) : null}
+            {needsAi ? <ConnectAi /> : chatId === null ? <Welcome /> : null}
             {chatId !== null && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
           </View>
         </KeyboardAvoidingView>

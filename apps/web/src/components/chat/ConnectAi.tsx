@@ -125,8 +125,7 @@ function Steps({ providers, firstStep, onEnd }: StepsProps) {
     return (
       <>
         <Heading title="Connect your AI">
-          Clanki uses your own {providers.map(({ displayName }) => displayName).join(" or ")} plan
-          to answer you.
+          Clanki uses your own AI plan to answer you. Which one do you have?
         </Heading>
         <div className="flex flex-col gap-2">
           {providers.map((option) => (
