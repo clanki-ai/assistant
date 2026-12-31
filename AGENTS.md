@@ -152,6 +152,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   `press_key` ask once for each website in a chat (`lib/approved-websites.ts`), because a page can show a
   keyboard. An approved website never covers a new address that the AI writes there, and what a page in that
   browser says never makes an address known: it can repeat what was typed.
+- Only background tasks that a chat started can use a website. It takes many steps, and the owner must be able
+  to go on talking in the meantime.
 - Never put a page at `MCP_RETURN_URL` that passes the sign-in of an MCP server on: a stranger could then
   send someone the sign-in of their own Clanki, and get the access.
 - The AI only reads rows. Integrations write them, and the automations that the owner approved.
