@@ -139,7 +139,7 @@ class DeviceNotFound extends AppError {
   readonly _tag = "DeviceNotFound";
 
   constructor() {
-    super("This device has no access any more", "not_found", 404);
+    super("This device has no access any more", "device_not_found", 404);
   }
 }
 

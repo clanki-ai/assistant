@@ -19,7 +19,14 @@ import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schema
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 import { AskedTopics, Cache, NotedChange } from "./cache.ts";
-import { type ClientError, Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
+import {
+  type ClientError,
+  Refused,
+  SessionEnded,
+  Unreachable,
+  Unreadable,
+  UPDATE_SERVER,
+} from "./errors.ts";
 import { type Connection, getSpace, Platform, type SessionEnd } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
@@ -103,6 +110,9 @@ const waitFor = (connection: Connection, duration: Duration.Input) =>
       ),
   });
 
+/** What an older server says to a request that it does not know yet. */
+const MISSING_ROUTE = new Set(["not_found", "method_not_allowed"]);
+
 const toRefusal = Effect.fnUntraced(function* (
   connection: Connection,
   status: number,
@@ -110,7 +120,8 @@ const toRefusal = Effect.fnUntraced(function* (
 ) {
   const failure = parseOrNull(apiFailureSchema, parseJsonRecord(text));
   if (failure) {
-    return new Refused(failure.error);
+    const { code, message } = failure.error;
+    return new Refused({ code, message: MISSING_ROUTE.has(code) ? UPDATE_SERVER : message });
   }
   // A proxy says it in its own words when it cannot reach Clanki. For portless that can be a 404.
   if (status === 404 || status >= 500) {

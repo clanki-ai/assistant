@@ -24,7 +24,7 @@ import {
   show,
   update,
 } from "../cache.ts";
-import { type ClientError, Refused, Unreachable } from "../errors.ts";
+import { type ClientError, Refused, Unreachable, UPDATE_SERVER } from "../errors.ts";
 import { request } from "../request.ts";
 
 export const getDeviceName = ({ kind, device }: Device) =>
@@ -83,7 +83,7 @@ export const createPairingLink = request(pairingLinksApi, "POST").pipe(
       error.code === "forbidden"
         ? new Refused({
             code: error.code,
-            message: "Update Clanki on the computer that runs it first.",
+            message: UPDATE_SERVER,
           })
         : error,
     ),
