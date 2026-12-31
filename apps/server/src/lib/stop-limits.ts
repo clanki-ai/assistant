@@ -1,6 +1,6 @@
 /**
- * In milliseconds, one after the other. The desktop app kills the server after 15 seconds
- * (`STOP_TIMEOUT_MS` in its `server.ts`), and that leaves AI programs running.
+ * In milliseconds, one after the other. The launcher kills the server after 15 seconds
+ * (`STOP_TIMEOUT_MS` of `@clanki/server-process`), and that leaves AI programs running.
  */
 export const STOP_LIMITS = {
   requests: 2_000,

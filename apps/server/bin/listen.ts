@@ -61,11 +61,9 @@ export async function listen({ loadApp, createSite }: Options): Promise<void> {
       console.warn("Clanki stops, although not everything has ended.");
       process.exit(0);
     }, STOP_LIMITS.everything);
-    // They ask the desktop app, which can be gone while the open requests finish.
-    await (await loadApp()).stopTailscaleRetries();
-
     // The port stays taken until the process has ended. Whoever had it could get the local secret.
-    await drain();
+    const { releaseTailscale } = await loadApp();
+    await Promise.all([releaseTailscale(), drain()]);
     await (await loadApp()).stopRuntime();
     process.exit(0);
   }

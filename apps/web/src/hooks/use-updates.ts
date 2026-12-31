@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@clanki/client/react";
 import type { sessionInfoSchema } from "@clanki/contracts/api/schemas";
 import { isDesktopApp } from "#/lib/desktop-app.ts";
 
-/** Of the server, and of this app when it uses a server that does not come with it. */
+/** Of the server, and in the desktop app also of that. */
 export function useUpdates(kind: (typeof sessionInfoSchema.Type)["kind"]) {
   // A browser may not ask.
   const server = useQuery(kind === "browser" ? null : desktopUpdateQuery());

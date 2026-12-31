@@ -18,9 +18,13 @@ import { AutomaticUpdates, startAutomaticUpdates } from "./automatic-updates.ts"
 let update: DesktopUpdate;
 let isBusy: boolean;
 const install = vi.fn<() => void>();
+vi.mock(import("#/config/index.ts"), async (importOriginal) => {
+  const original = await importOriginal();
+  const config = original.parseConfig({ CLANKI_HOME: "/nonexistent" });
+  return { ...original, getConfig: () => ({ ...config, isInstalled: true }) };
+});
 vi.mock(import("./desktop-update.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
-  canUpdateAtNight: () => true,
   runDesktopUpdate: (action) =>
     Effect.sync(() => {
       if (action === "install") {

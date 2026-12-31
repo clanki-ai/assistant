@@ -7,7 +7,6 @@ const STOP_TIMEOUT_MS = 15_000;
 
 export type Server = {
   exited: Promise<void>;
-  isRunning: () => boolean;
   stop: () => Promise<void>;
 };
 
@@ -20,11 +19,6 @@ type ServerOptions = {
   /** Next to the environment of this process. */
   env: Record<string, string>;
   logFile: string;
-  /**
-   * For a service, whose system then also ends the server when this process gets killed. In a terminal,
-   * Ctrl+C must reach only this process, which stops the server.
-   */
-  isInSameGroup?: boolean;
   /** The Node that runs it, instead of the one of this process. */
   execPath?: string;
   /** Does not count while the server updates the database. Without one it waits forever. */
@@ -45,7 +39,6 @@ export async function startServer({
   home,
   env,
   logFile,
-  isInSameGroup = false,
   execPath,
   startTimeoutMs,
   signal,
@@ -56,7 +49,6 @@ export async function startServer({
   const child = fork(host, [entry], {
     cwd: home,
     env: { ...process.env, ...env, CLANKI_HOME: home, LOG_FILE: logFile },
-    detached: process.platform !== "win32" && !isInSameGroup,
     stdio: ["ignore", log, log, "ipc"],
     ...(execPath === undefined ? {} : { execPath }),
   });
@@ -79,7 +71,6 @@ export async function startServer({
     child.once("exit", () => resolve());
     child.once("error", () => resolve());
   });
-  const isRunning = () => child.exitCode === null && child.signalCode === null;
   const stop = () => stopServer(child, exited);
 
   try {
@@ -88,7 +79,7 @@ export async function startServer({
     await stop();
     throw error;
   }
-  return { exited, isRunning, stop };
+  return { exited, stop };
 }
 
 function waitUntilReady(

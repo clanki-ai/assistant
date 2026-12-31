@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -7,18 +9,12 @@ import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
 
 import { getConfig } from "#/config/index.ts";
-import {
-  tailscaleReplySchema,
-  type TailscaleRequest,
-  type TailscaleState,
-} from "@clanki/contracts/api/tailscale";
-import { askParent, type ParentError } from "#/lib/parent.ts";
+import { loadSettings, updateSettings } from "#/config/settings.ts";
+import type { TailscaleState } from "@clanki/contracts/api/tailscale";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import { PhoneAddress } from "./phone-address.ts";
-
-/** Longer than the desktop app gives the programs that it starts for one request. */
-const TIMEOUT = "90 seconds";
+import { createTailscaleSwitch, type TailscaleAction } from "./tailscale-serve.ts";
 
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
@@ -26,6 +22,7 @@ const LONGEST_PAUSE_MS = 5 * 60_000;
 export class Tailscale extends Context.Service<
   Tailscale,
   {
+    readonly mapping: Effect.Effect<ReturnType<typeof createTailscaleSwitch>>;
     readonly turn: Semaphore.Semaphore;
     readonly pause: FiberHandle.FiberHandle;
     readonly checks: FiberSet.FiberSet;
@@ -35,6 +32,27 @@ export class Tailscale extends Context.Service<
   static readonly layer = Layer.effect(
     this,
     Effect.all({
+      // Made at the first use, because it needs the settings of a running server.
+      mapping: Effect.cached(
+        Effect.sync(() => {
+          const run = Effect.runPromiseWith(Context.empty());
+          const { dataDir, port } = getConfig();
+          return createTailscaleSwitch({
+            settings: {
+              isOn: () => run(Effect.map(loadSettings, ({ tailscale }) => tailscale.isOn ?? false)),
+              turn: (isOn) =>
+                run(
+                  updateSettings((settings) => ({
+                    ...settings,
+                    tailscale: { isOn: isOn || null },
+                  })),
+                ),
+            },
+            file: join(dataDir, "tailscale.json"),
+            port,
+          });
+        }),
+      ),
       turn: Semaphore.make(1),
       pause: FiberHandle.make(),
       checks: FiberSet.make(),
@@ -43,20 +61,25 @@ export class Tailscale extends Context.Service<
   );
 }
 
-type Action = TailscaleRequest["action"];
-type Ask = (action: Action) => Effect.Effect<TailscaleState, ParentError, Tailscale>;
+type Ask = (action: TailscaleAction) => Effect.Effect<TailscaleState, never, Tailscale>;
 
 const askForTailscale: Ask = (action) =>
-  askParent(
-    tailscaleReplySchema,
-    (id) => ({ type: "tailscale", id, action }) satisfies TailscaleRequest,
-    TIMEOUT,
+  Tailscale.use(({ mapping }) =>
+    Effect.flatMap(mapping, (tailscale) => Effect.promise(() => tailscale.flip(action))),
   );
 
-export const stopTailscaleRetries = Effect.gen(function* () {
+const stopRetries = Effect.gen(function* () {
   const { pause, state } = yield* Tailscale;
   state.pauseMs = FIRST_PAUSE_MS;
   yield* FiberHandle.clear(pause);
+});
+
+/** Call it before the port is free: the next program on it would get the requests of the phone. */
+export const releaseTailscale = Effect.gen(function* () {
+  yield* stopRetries;
+  const { mapping } = yield* Tailscale;
+  const tailscale = yield* mapping;
+  yield* Effect.promise(() => tailscale.release());
 });
 
 const retryLater = Effect.fnUntraced(function* (ask: Ask) {
@@ -77,11 +100,11 @@ const retryLater = Effect.fnUntraced(function* (ask: Ask) {
 
 /** Phones may use the address of the switch only after an answer that it works. */
 export const runTailscale: (
-  action: Action,
+  action: TailscaleAction,
   ask?: Ask,
-) => Effect.Effect<TailscaleState | null, ParentError, Tailscale | PhoneAddress> =
-  Effect.fnUntraced(function* (action, ask = askForTailscale) {
-    if (!getConfig().isDesktopApp) {
+) => Effect.Effect<TailscaleState | null, never, Tailscale | PhoneAddress> = Effect.fnUntraced(
+  function* (action, ask = askForTailscale) {
+    if (!getConfig().isInstalled) {
       return null;
     }
     const { turn, state } = yield* Tailscale;
@@ -93,7 +116,7 @@ export const runTailscale: (
     }
     const { turnedOff } = state;
     if (action === "off") {
-      yield* stopTailscaleRetries;
+      yield* stopRetries;
     }
 
     const settle = (address: string | null, shouldRetry: boolean) =>
@@ -103,7 +126,7 @@ export const runTailscale: (
           return Effect.void;
         }
         phoneAddress.current = address;
-        return shouldRetry ? retryLater(ask) : stopTailscaleRetries;
+        return shouldRetry ? retryLater(ask) : stopRetries;
       });
     return yield* Effect.suspend(() => ask(action)).pipe(
       Effect.tap(({ isOn, address, problem }) =>
@@ -112,4 +135,5 @@ export const runTailscale: (
       Effect.onError((cause) => settle(null, action !== "off" && !Cause.hasInterruptsOnly(cause))),
       Semaphore.withPermit(turn),
     );
-  });
+  },
+);

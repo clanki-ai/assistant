@@ -118,8 +118,3 @@ export function secureNavigation(
     });
   });
 }
-
-/** Once the server has stopped, another program can take its port and would receive the session. */
-export function cutOff(session: Session): void {
-  session.webRequest.onBeforeRequest((_request, callback) => callback({ cancel: true }));
-}

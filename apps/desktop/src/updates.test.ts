@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { answerUpdateRequest } from "@clanki/server-process/updates";
-
 import { watchForUpdates } from "./updates.ts";
 
 vi.mock(import("@clanki/contracts/log"));
@@ -66,65 +64,37 @@ it("reads the releases on GitHub unless it gets another feed", () => {
   });
 });
 
-it("installs only an update that is downloaded", async () => {
+it("installs only an update that is downloaded", () => {
   const { updater, updates, onDownloaded, download } = start();
-  const ask = (action: string) =>
-    answerUpdateRequest({ type: "update", id: 7, action }, "1.0.0", updates);
-
-  expect(ask("install")).toStrictEqual({
-    type: "update",
-    id: 7,
-    state: { current: "1.0.0", version: null, notes: null, releasedAt: null, isLooking: false },
-  });
-  await vi.runOnlyPendingTimersAsync();
+  updates.install();
+  expect(updates.getVersion()).toBeNull();
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
 
   download("1.2.3");
   expect(onDownloaded).toHaveBeenCalledOnce();
-  expect(ask("check")?.state).toStrictEqual({
-    current: "1.0.0",
-    version: "1.2.3",
-    notes: "Faster & nicer",
-    releasedAt: "2026-01-02T03:04:05.000Z",
-    isLooking: false,
-  });
-  await vi.runOnlyPendingTimersAsync();
+  expect(updates.getVersion()).toBe("1.2.3");
+  expect(updates.getNotes()).toBe("Faster & nicer");
+  expect(updates.getReleasedAt()).toBe("2026-01-02T03:04:05.000Z");
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
 
-  // Quits the app, so only after the reply.
-  expect(ask("install")?.state).toMatchObject({ version: "1.2.3" });
-  expect(updater.quitAndInstall).not.toHaveBeenCalled();
-  await vi.runOnlyPendingTimersAsync();
+  updates.install();
   expect(updater.quitAndInstall).toHaveBeenCalledOnce();
 });
 
 it("looks when it is asked to, once at a time, until the download is done", async () => {
   const { updater, updates } = start();
-  const send = (message: object) => answerUpdateRequest(message, "1.0.0", updates);
-  const isLooking = () => send({ type: "update", id: 1, action: "check" })?.state.isLooking;
   const download = Promise.withResolvers<null>();
   updater.checkForUpdates.mockResolvedValue({ downloadPromise: download.promise });
 
-  expect(send({ type: "look-for-update" })).toBeNull();
-  send({ type: "look-for-update" });
+  updates.look();
+  updates.look();
   await vi.advanceTimersByTimeAsync(1000);
   expect(updater.checkForUpdates).toHaveBeenCalledOnce();
-  expect(isLooking()).toBe(true);
+  expect(updates.isLooking()).toBe(true);
 
   download.reject(new Error("Offline"));
   await vi.advanceTimersByTimeAsync(0);
-  expect(isLooking()).toBe(false);
-  send({ type: "look-for-update" });
+  expect(updates.isLooking()).toBe(false);
+  updates.look();
   expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
-});
-
-it("leaves other messages of the server alone, and has no update from source", () => {
-  expect(answerUpdateRequest({ type: "tailscale", id: 1, action: "check" }, null, null)).toBeNull();
-  expect(answerUpdateRequest({ type: "update", id: 1, action: "check" }, null, null)).toStrictEqual(
-    {
-      type: "update",
-      id: 1,
-      state: { current: null, version: null, notes: null, releasedAt: null, isLooking: false },
-    },
-  );
 });

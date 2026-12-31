@@ -1,5 +1,6 @@
-import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { inspect } from "node:util";
 
 import {
   app,
@@ -29,27 +30,14 @@ import { registerAppScheme, serveApp, serveLocalPage } from "./app-protocol.ts";
 import { createConnection, type Problem } from "./connection.ts";
 import { parseEnvironment } from "./environment.ts";
 import { stayHidden } from "./hidden.ts";
-import { hasInstalledServer, startInstalledServer } from "./installed-server.ts";
+import { hasInstalledServer, installServer, startInstalledServer } from "./installed-server.ts";
 import { getMenuTemplate } from "./menu.ts";
 import { findLink, isConnectLink } from "./pairing-link.ts";
-import { loadOrPickPort } from "./port.ts";
 import { createRelaySocket } from "./relay-socket.ts";
-import {
-  blockNameLookups,
-  cutOff,
-  secureNavigation,
-  secureSession,
-  webPreferences,
-} from "./security.ts";
+import { blockNameLookups, secureNavigation, secureSession, webPreferences } from "./security.ts";
 import { keepAccess } from "./access.ts";
-import { getOrigin, serverEnvironment } from "./server-environment.ts";
-import { locateServer } from "./server-location.ts";
 import { createSetup } from "./setup.ts";
-import { InvalidSettings, openDesktopSettings } from "./settings.ts";
 import { log } from "@clanki/contracts/log";
-import { startServer, type Server } from "@clanki/server-process";
-import { answerUpdateRequest } from "@clanki/server-process/updates";
-import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
 import { type Updates, watchForUpdates } from "./updates.ts";
 import { createVault, hasKeychain } from "./vault.ts";
 
@@ -57,13 +45,20 @@ import { createVault, hasKeychain } from "./vault.ts";
 if (process.env.CLANKI_DESKTOP_HIDDEN === "1") {
   stayHidden(app);
 }
-const { home, profile, hidden, devServerUrl, updateFeed } = parseEnvironment(
+const { home, profile, hidden, sourceServer, updateFeed } = parseEnvironment(
   process.env,
   app.isPackaged,
 );
-const SERVER_START_TIMEOUT_MS = 60_000;
-const logFile = join(home, "logs", "desktop-server.log");
-const { host, entry, webBuild } = locateServer(app.isPackaged ? process.resourcesPath : null);
+const logFile = join(home, "logs", "desktop.log");
+const { webBuild, installScript } = app.isPackaged
+  ? {
+      webBuild: join(process.resourcesPath, "web"),
+      installScript: join(process.resourcesPath, "install.sh"),
+    }
+  : {
+      webBuild: join(import.meta.dirname, "../../web/dist"),
+      installScript: join(import.meta.dirname, "../../launcher/install.sh"),
+    };
 mkdirSync(home, { recursive: true, mode: 0o700 });
 mkdirSync(profile, { recursive: true, mode: 0o700 });
 app.setPath("userData", profile);
@@ -83,17 +78,16 @@ let isUndecided = false;
 let openedLink: string | null = findLink(process.argv) ?? null;
 let hasStarted = false;
 let isSwitching = false;
-let server: Server | undefined;
-let tailscale: ReturnType<typeof createTailscaleSwitch> | undefined;
 /** Only an installed app has them. */
 let updates: Updates | null = null;
-let quitting = false;
 let failing = false;
 
 /** That of the top bar of the page. */
 const TITLE_BAR_HEIGHT = 48;
 /** The window buttons are 14 high. */
 const WINDOW_BUTTONS_INSET = (TITLE_BAR_HEIGHT - 14) / 2;
+/** Of Chromium, when the server has stopped. */
+const CONNECTION_REFUSED = -102;
 
 function createWindow(
   { origin, session: windowSession }: Source,
@@ -156,6 +150,13 @@ function openWindow(): void {
       : {}),
   });
   window = created;
+  if (source.origin !== DESKTOP_APP_ORIGIN && !sourceServer) {
+    created.webContents.on("did-fail-load", (_event, code, _reason, _url, isMainFrame) => {
+      if (code === CONNECTION_REFUSED && isMainFrame && !isSwitching) {
+        void openChosenServer();
+      }
+    });
+  }
   created.once("closed", () => {
     if (window === created) {
       window = undefined;
@@ -215,115 +216,54 @@ function openExternal(url: string): void {
   shell.openExternal(url).catch((error: unknown) => log.error(error));
 }
 
-/** Only the log says why, unless the user can solve it. */
+function writeToLog(message: string, error: unknown): void {
+  const reason = inspect(error);
+  log.error(`${message}\n\n${reason}\n\nLog: ${logFile}`);
+  mkdirSync(dirname(logFile), { recursive: true, mode: 0o700 });
+  appendFileSync(logFile, `${new Date().toISOString()} ${message}. ${reason}\n`, { mode: 0o600 });
+}
+
+/** Only the log says why. */
 async function fail(message: string, error: unknown): Promise<void> {
-  if (failing || quitting) {
+  if (failing) {
     return;
   }
   failing = true;
-  const reason = error instanceof Error ? error.message : String(error);
-  log.error(`${message}\n\n${reason}\n\nLog: ${logFile}`);
-  mkdirSync(dirname(logFile), { recursive: true, mode: 0o700 });
-  appendFileSync(logFile, `${message}. ${reason}\n`, { mode: 0o600 });
-
+  writeToLog(message, error);
   if (!hidden) {
     const { response } = await dialog.showMessageBox({
       type: "error",
       message,
-      detail:
-        error instanceof InvalidSettings
-          ? reason
-          : "Start Clanki again. If this keeps happening, choose “Show log” to see why.",
+      detail: "Start Clanki again. If this keeps happening, choose “Show log” to see why.",
       buttons: ["Quit", "Show log"],
     });
     if (response === 1) {
       shell.showItemInFolder(logFile);
     }
   }
-  await quitServer();
   app.exit(1);
 }
 
-async function quitServer(): Promise<void> {
-  quitting = true;
-  await stopOwnServer();
-}
+/** Gives the address of the server on this computer. Also starts it when the user has stopped it. */
+const startLocalServer = async (): Promise<string> =>
+  sourceServer?.origin ?? startInstalledServer(home);
 
-/** The server last: once it is gone, its port is anyone's. */
-async function stopOwnServer(): Promise<void> {
-  const stopping = server;
-  server = undefined;
-  cutOff(session.defaultSession);
-  await tailscale?.release();
-  tailscale = undefined;
-  await stopping?.stop();
-}
-
-async function startOwnServer(): Promise<string> {
-  const port = await loadOrPickPort(join(app.getPath("userData"), "server-port"));
-  const { flip, release } = createTailscaleSwitch({
-    settings: openDesktopSettings(join(home, "desktop-settings.json")),
-    file: join(app.getPath("userData"), "tailscale.json"),
-    port,
-    env: process.env,
-    // Agents and CI run it hidden, and must not change the network of the owner.
-    ...(hidden ? { programs: [] } : {}),
-  });
-  tailscale = { flip, release };
-  const started = await startServer({
-    host,
-    entry,
-    home,
-    env: { ...serverEnvironment(port), DESKTOP_APP: "1", ELECTRON_RUN_AS_NODE: "1" },
-    logFile,
-    startTimeoutMs: SERVER_START_TIMEOUT_MS,
-    answer: async (message) =>
-      (await answerTailscaleRequest(message, flip)) ??
-      answerUpdateRequest(message, app.isPackaged ? app.getVersion() : null, updates),
-  });
-  server = started;
-  void started.exited.then(() => {
-    cutOff(session.defaultSession);
-    if (server === started) {
-      void release();
-      void fail("Clanki stopped unexpectedly", new Error("Its server ended by itself."));
-    }
-  });
-  return getOrigin(port);
-}
-
-/** Shows the server on this computer: the installed one, which goes on without this app, or its own. */
 async function openLocalServer(): Promise<void> {
   const own = session.defaultSession;
-  const isInstalled = devServerUrl === null && hasInstalledServer(home);
-  let origin: string;
-  try {
-    if (devServerUrl) {
-      ({ origin } = new URL(devServerUrl));
-    } else {
-      origin = await (isInstalled ? startInstalledServer(home) : startOwnServer());
-    }
-    await secureSession(own, origin);
-    await keepAccess({
-      session: own,
-      origin,
-      home,
-      isServerRunning: () => {
-        if (isInstalled) {
-          return startInstalledServer(home).then(
-            (current) => current === origin,
-            () => false,
-          );
-        }
-        return !quitting && (server?.isRunning() ?? devServerUrl !== null);
-      },
-      onRenewed: () => load(window, origin),
-      onFailed: (reason) => void fail("Clanki could not open your data", reason),
-    });
-  } catch (error) {
-    await fail("Clanki could not start", error);
-    return;
-  }
+  const origin = await startLocalServer();
+  await secureSession(own, origin);
+  await keepAccess({
+    session: own,
+    origin,
+    home,
+    isServerRunning: () =>
+      startLocalServer().then(
+        (current) => current === origin,
+        () => false,
+      ),
+    onRenewed: () => load(window, origin),
+    onFailed: (reason) => void fail("Clanki could not open your data", reason),
+  });
   showSource({ origin, session: own });
 }
 
@@ -358,16 +298,24 @@ async function connect(link: PairingLink): Promise<void> {
   source = undefined;
   window?.destroy();
   await leavePrevious();
-  await stopOwnServer();
   await openConnection();
 }
 
 async function returnToLocalServer(): Promise<void> {
+  try {
+    if (!sourceServer && !hasInstalledServer(home)) {
+      await installServer(home, installScript);
+    }
+    await openLocalServer();
+  } catch (error) {
+    writeToLog("Clanki could not use this computer", error);
+    throw error;
+  }
   connection.forget();
-  await openLocalServer();
+  updateMenu();
 }
 
-/** One at a time, because each of them can stop or start the server of this computer. */
+/** One at a time, because each of them changes what the window shows. */
 async function switchServer(change: () => Promise<void>): Promise<void> {
   if (isSwitching) {
     throw new Error("Clanki is still busy with the previous choice.");
@@ -383,20 +331,14 @@ async function switchServer(change: () => Promise<void>): Promise<void> {
 function updateMenu(): void {
   const template = getMenuTemplate({
     isPackaged: app.isPackaged,
-    canConnect: devServerUrl === null,
+    canConnect: !sourceServer?.isDevelopment,
     isElsewhere: connection.exists(),
-    onConnect: openSetup,
-    onReturn: () => {
-      switchServer(returnToLocalServer).catch((error: unknown) => log.warn(error));
-    },
+    onChoose: openSetup,
     updateVersion: updates?.getVersion() ?? null,
     onUpdate: () => updates?.install(),
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
-
-/** Its own server tells the page about the update of both. */
-const isApart = () => source?.origin === DESKTOP_APP_ORIGIN || (!server && !devServerUrl);
 
 function answerAppUpdate(request: Request): Response | null {
   switch (`${request.method} ${new URL(request.url).pathname}`) {
@@ -412,9 +354,9 @@ function answerAppUpdate(request: Request): Response | null {
     default:
       return null;
   }
-  const data: DesktopUpdate | null = isApart()
+  const data: DesktopUpdate | null = app.isPackaged
     ? {
-        current: app.isPackaged ? app.getVersion() : null,
+        current: app.getVersion(),
         version: updates?.getVersion() ?? null,
         notes: updates?.getNotes() ?? null,
         releasedAt: updates?.getReleasedAt() ?? null,
@@ -427,7 +369,7 @@ function answerAppUpdate(request: Request): Response | null {
 function answerLocalPage(request: Request): Response | null {
   switch (`${request.method} ${new URL(request.url).pathname}`) {
     case `POST ${desktopServerChoiceApi.path}`:
-      if (devServerUrl) {
+      if (sourceServer?.isDevelopment) {
         const message = "This does not work with a development server.";
         return Response.json({ error: { code: "not_available", message } }, { status: 400 });
       }
@@ -469,6 +411,14 @@ async function prepareAppPages(): Promise<void> {
   serveApp(setup.protocol, webBuild, answerSetup);
 }
 
+async function openChosenServer(): Promise<void> {
+  try {
+    await switchServer(connection.exists() ? openConnection : openLocalServer);
+  } catch (error) {
+    await fail("Clanki could not start", error);
+  }
+}
+
 async function start(): Promise<void> {
   // Agents and CI run it hidden, and get no other version than the one they test.
   if (app.isPackaged && (!hidden || updateFeed !== null)) {
@@ -493,16 +443,15 @@ async function start(): Promise<void> {
     openExternal,
   );
   serveLocalPage(session.defaultSession.protocol, () => source?.origin ?? "", answerLocalPage);
-  if (devServerUrl) {
-    await switchServer(openLocalServer);
+  if (sourceServer?.isDevelopment) {
+    await openChosenServer();
     return;
   }
   await prepareAppPages();
-  // A server that was removed has left its data, and the app goes on with that.
   isUndecided =
-    !connection.exists() && !hasInstalledServer(home) && !existsSync(join(home, "data"));
+    !connection.exists() && (sourceServer ? sourceServer.isFirstStart : !hasInstalledServer(home));
   if (!isUndecided) {
-    await switchServer(connection.exists() ? openConnection : openLocalServer);
+    await openChosenServer();
   }
   hasStarted = true;
   if (openedLink || isUndecided) {
@@ -551,15 +500,9 @@ if (app.requestSingleInstanceLock()) {
   });
   app.on("activate", openWindow);
   app.on("window-all-closed", () => {
-    // On macOS, the automations keep running without a window.
+    // An app for macOS stays open without a window.
     if (process.platform !== "darwin") {
       app.quit();
-    }
-  });
-  app.on("will-quit", (event) => {
-    if (server && !quitting) {
-      event.preventDefault();
-      void quitServer().then(() => app.exit(0));
     }
   });
   // Not awaited: Electron gets ready only after this file has run.

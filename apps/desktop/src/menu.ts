@@ -5,8 +5,8 @@ type MenuOptions = {
   /** Not while a development server gives the pages. */
   canConnect: boolean;
   isElsewhere: boolean;
-  onConnect: () => void;
-  onReturn: () => void;
+  /** Opens the window to choose a server, which also shows the progress and what fails. */
+  onChoose: () => void;
   /** The update that is downloaded. */
   updateVersion: string | null;
   onUpdate: () => void;
@@ -16,8 +16,7 @@ export function getMenuTemplate({
   isPackaged,
   canConnect,
   isElsewhere,
-  onConnect,
-  onReturn,
+  onChoose,
   updateVersion,
   onUpdate,
 }: MenuOptions): MenuItemConstructorOptions[] {
@@ -59,8 +58,8 @@ export function getMenuTemplate({
     {
       label: "Connection",
       submenu: [
-        { label: "Connect to my Clanki…", enabled: canConnect, click: onConnect },
-        { label: "Use this computer", enabled: canConnect && isElsewhere, click: onReturn },
+        { label: "Connect to my Clanki…", enabled: canConnect, click: onChoose },
+        { label: "Use this computer…", enabled: canConnect && isElsewhere, click: onChoose },
       ],
     },
     { role: "windowMenu" },

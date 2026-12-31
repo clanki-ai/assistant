@@ -24,7 +24,7 @@ const WAIT_LIMIT = "8 seconds";
 const EXIT_LIMIT = "2 seconds";
 const MAX_CHARACTERS = 2_000_000;
 
-/** In the installed desktop app this is a bundle, and its build puts the program next to that. */
+/** In an installed server this is a bundle, and its build puts the program next to that. */
 const program = join(import.meta.dirname, `entity-query-process${extname(import.meta.filename)}`);
 
 class QueryFailed extends AppError {
@@ -58,10 +58,8 @@ class TooManyQueries extends AppError {
 const startProcess = Effect.acquireRelease(
   Effect.sync(() => {
     const child = fork(program, [], {
-      // Not the settings of the server, which can hold secrets. Electron is Node only with this.
-      env: { ELECTRON_RUN_AS_NODE: "1" },
-      // The older Node of Electron warns that its SQLite is new.
-      execArgv: ["--disable-warning=ExperimentalWarning"],
+      // Not the settings of the server, which can hold secrets.
+      env: {},
       // It ends itself when its input does.
       stdio: ["pipe", "ignore", "inherit", "ipc"],
     });

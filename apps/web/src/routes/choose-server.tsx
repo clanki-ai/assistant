@@ -67,7 +67,7 @@ function ChooseServerPage() {
       {uses === "elsewhere" ? (
         <div className="border-t pt-6">
           <Button variant="outline" disabled={local.isPending} onClick={() => local.run()}>
-            {local.isPending ? "Starting Clanki…" : "Use this computer"}
+            {local.isPending ? "Setting up Clanki…" : "Use this computer"}
           </Button>
         </div>
       ) : null}
@@ -84,11 +84,9 @@ function Welcome({ isStarting, onRunHere, onConnect }: WelcomeProps) {
       <h1 className="font-heading text-lg font-semibold">Welcome to Clanki</h1>
       <div className="space-y-2">
         <Button className="w-full" disabled={isStarting} onClick={onRunHere}>
-          {isStarting ? "Starting Clanki…" : "Use this computer"}
+          {isStarting ? "Setting up Clanki…" : "Use this computer"}
         </Button>
-        <p className="text-muted-foreground">
-          Clanki runs here, and works while this computer is on.
-        </p>
+        <p className="text-muted-foreground">Setting it up can take a few minutes.</p>
       </div>
       <div className="space-y-2">
         <Button className="w-full" variant="outline" disabled={isStarting} onClick={onConnect}>
@@ -102,7 +100,7 @@ function Welcome({ isStarting, onRunHere, onConnect }: WelcomeProps) {
 
 /** `onBack` leads to the choice of the first start. */
 function ConnectForm({ isDisabled, onBack }: { isDisabled: boolean; onBack: (() => void) | null }) {
-  const { link: openedLink, problem, uses } = Route.useLoaderData();
+  const { link: openedLink, problem } = Route.useLoaderData();
   const [link, setLink] = useState(openedLink ?? "");
   const [server, setServer] = useState<string | null>(null);
   const describe = useMutation(describeLink);
@@ -162,9 +160,6 @@ function ConnectForm({ isDisabled, onBack }: { isDisabled: boolean; onBack: (() 
         onConfirm={() => connect.run(link)}
       >
         It is {server}. Only connect with a link that you just made yourself.
-        {uses === "this-computer"
-          ? " Clanki and its automations then stop on this computer, until you choose “Use this computer”."
-          : null}
       </ConfirmDialog>
     </>
   );

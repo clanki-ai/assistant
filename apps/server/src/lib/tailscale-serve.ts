@@ -1,20 +1,13 @@
+/** Has Tailscale lead the name of this computer to the server, for the phones of the owner. */
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import {
-  tailscaleRequestSchema,
-  type TailscaleProblem,
-  type TailscaleReply,
-  type TailscaleRequest,
-  type TailscaleState,
-} from "@clanki/contracts/api/tailscale";
-import { parseOrNull } from "@clanki/contracts/parse";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
+import type { TailscaleProblem, TailscaleState } from "@clanki/contracts/api/tailscale";
 import { log } from "@clanki/contracts/log";
-
-import { type DesktopSettings, replaceFile } from "./settings.ts";
+import { recordOf } from "@clanki/contracts/schema";
 
 /** Not looked up in `PATH`, which other programs can change. */
 const TAILSCALE_PROGRAMS: readonly string[] =
@@ -32,47 +25,64 @@ const TIMEOUT_MS = 10_000;
 const RELEASE_TIMEOUT_MS = 3_000;
 const HTTPS_PORT = 443;
 
-const statusSchema = z.object({
-  BackendState: z.string().optional(),
-  Self: z
-    .object({
-      DNSName: z.string().optional(),
-      /** Has `https` when the tailnet gives out certificates. Older versions leave it out. */
-      CapMap: z.record(z.string(), z.unknown()).nullish(),
-    })
-    .nullish(),
-});
+const optional = <S extends Schema.Constraint>(schema: S) =>
+  Schema.optionalKey(Schema.NullOr(schema));
+
+const readStatus = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      BackendState: Schema.optionalKey(Schema.String),
+      Self: optional(
+        Schema.Struct({
+          DNSName: Schema.optionalKey(Schema.String),
+          /** Has `https` when the tailnet gives out certificates. Older versions leave it out. */
+          CapMap: optional(recordOf(Schema.Unknown)),
+        }),
+      ),
+    }),
+  ),
+);
 
 /** Becomes a trusted address, so without `xn--`, which stands for letters that can look like others. */
-const hostSchema = z
-  .string()
-  .max(253)
-  .regex(/^(?:(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}ts\.net$/);
+const readHost = Schema.decodeUnknownSync(
+  Schema.String.check(
+    Schema.isMaxLength(253),
+    Schema.isPattern(/^(?:(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}ts\.net$/),
+  ),
+);
 
-const serveConfigSchema = z.object({
-  TCP: z
-    .record(
-      z.string(),
-      z.object({ HTTPS: z.boolean().optional(), TCPForward: z.string().optional() }),
-    )
-    .nullish(),
-  Web: z
-    .record(
-      z.string(),
-      z.object({
-        Handlers: z.record(z.string(), z.object({ Proxy: z.string().optional() })).nullish(),
+const serveConfigFields = {
+  TCP: optional(
+    recordOf(
+      Schema.Struct({
+        HTTPS: Schema.optionalKey(Schema.Boolean),
+        TCPForward: Schema.optionalKey(Schema.String),
       }),
-    )
-    .nullish(),
-  AllowFunnel: z.record(z.string(), z.boolean()).nullish(),
-});
-const serveStatusSchema = serveConfigSchema
-  .extend({ Foreground: z.record(z.string(), serveConfigSchema).nullish() })
-  .nullable();
-type ServeConfig = z.infer<typeof serveConfigSchema>;
+    ),
+  ),
+  Web: optional(
+    recordOf(
+      Schema.Struct({
+        Handlers: optional(recordOf(Schema.Struct({ Proxy: Schema.optionalKey(Schema.String) }))),
+      }),
+    ),
+  ),
+  AllowFunnel: optional(recordOf(Schema.Boolean)),
+};
+const serveConfigSchema = Schema.Struct(serveConfigFields);
+type ServeConfig = typeof serveConfigSchema.Type;
+const readServeStatus = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.NullOr(
+      Schema.Struct({ ...serveConfigFields, Foreground: optional(recordOf(serveConfigSchema)) }),
+    ),
+  ),
+);
 
-/** The port in the mapping that this app has made. It touches no other mapping. */
-const recordSchema = z.object({ claimed: z.number().int().nullable() });
+/** The port in the mapping that Clanki has made. It touches no other mapping. */
+const readRecord = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ claimed: Schema.NullOr(Schema.Int) })),
+);
 
 type Mapping = {
   isPublic: boolean;
@@ -127,7 +137,7 @@ function isFunnelTo(port: number, configs: ServeConfig[]): boolean {
 
 function readMapping(text: string, host: string, port: number): Mapping {
   // Fails on anything unexpected, because an address that only seems free could be overwritten.
-  const status = serveStatusSchema.parse(JSON.parse(text)) ?? {};
+  const status = readServeStatus(text) ?? {};
   const site = `${host}:${HTTPS_PORT}`;
   // From `tailscale serve` in a terminal that still runs.
   const temporary = Object.values(status.Foreground ?? {});
@@ -152,36 +162,40 @@ function readMapping(text: string, host: string, port: number): Mapping {
 }
 
 type Options = {
-  settings: DesktopSettings;
+  settings: { isOn: () => Promise<boolean>; turn: (isOn: boolean) => Promise<void> };
   file: string;
   port: number;
-  env: NodeJS.ProcessEnv;
   programs?: readonly string[];
   timeoutMs?: number;
 };
+
+export type TailscaleAction = "check" | "on" | "off";
 
 /** Never uses Funnel and stops when the address is public, so that only the owner's network can open it. */
 export function createTailscaleSwitch({
   settings,
   file,
   port,
-  env,
   programs = TAILSCALE_PROGRAMS,
   timeoutMs = TIMEOUT_MS,
 }: Options) {
   /** Also when that could not be saved. */
   let isTurnedOff = false;
 
-  const isOn = () => settings.get().tailscale.enabled && !isTurnedOff;
+  const isOn = async () => !isTurnedOff && (await settings.isOn());
 
   function readClaim(): number | null {
     try {
-      return recordSchema.parse(JSON.parse(readFileSync(file, "utf8"))).claimed;
+      return readRecord(readFileSync(file, "utf8")).claimed;
     } catch {
       return null;
     }
   }
-  const saveClaim = (claimed: number | null) => replaceFile(file, JSON.stringify({ claimed }));
+  const saveClaim = (claimed: number | null) => {
+    // At once, so that a crash cannot leave half a file.
+    writeFileSync(`${file}.new`, JSON.stringify({ claimed }), { mode: 0o600 });
+    renameSync(`${file}.new`, file);
+  };
 
   /** Without a shell, and with nothing in `args` but fixed words and our own port. */
   function run(...args: string[]): Promise<string> {
@@ -195,7 +209,7 @@ export function createTailscaleSwitch({
       killSignal: "SIGKILL" as const,
       windowsHide: true,
       // The program of the Mac app otherwise opens its window.
-      env: { ...env, TAILSCALE_BE_CLI: "1" },
+      env: { ...process.env, TAILSCALE_BE_CLI: "1" },
     };
     return new Promise((resolve, reject) => {
       execFile(program, args, options, (error, stdout, stderr) => {
@@ -209,8 +223,8 @@ export function createTailscaleSwitch({
   }
 
   async function findSelf(): Promise<{ host: string; hasCertificates: boolean }> {
-    const { BackendState: state, Self: self } = statusSchema.parse(
-      JSON.parse(await run("status", "--json", "--peers=false")),
+    const { BackendState: state, Self: self } = readStatus(
+      await run("status", "--json", "--peers=false"),
     );
     if (state === "NeedsLogin" || state === "NeedsMachineAuth") {
       throw new Problem("signed-out");
@@ -223,7 +237,7 @@ export function createTailscaleSwitch({
       throw new Problem("https-off");
     }
     return {
-      host: hostSchema.parse(name),
+      host: readHost(name),
       hasCertificates: !self?.CapMap || "https" in self.CapMap,
     };
   }
@@ -270,7 +284,7 @@ export function createTailscaleSwitch({
       saveClaim(port);
       await makeMapping(host);
     }
-    settings.change({ tailscale: { enabled: true } });
+    await settings.turn(true);
     isTurnedOff = false;
     return `https://${host}`;
   }
@@ -300,14 +314,16 @@ export function createTailscaleSwitch({
     try {
       await removeOurs();
     } finally {
-      settings.change({ tailscale: { enabled: false } });
+      if (await settings.isOn()) {
+        await settings.turn(false);
+      }
     }
   }
 
   let isReleased = false;
 
-  async function answer(action: TailscaleRequest["action"]): Promise<TailscaleState> {
-    const wasOn = isOn();
+  async function answer(action: TailscaleAction): Promise<TailscaleState> {
+    const wasOn = await isOn();
     if (isReleased && action !== "off") {
       return { isOn: wasOn, address: null, problem: null };
     }
@@ -324,7 +340,7 @@ export function createTailscaleSwitch({
       if (problem === "public") {
         await turnOff().catch(() => {});
       }
-      return { isOn: isOn(), address: null, problem };
+      return { isOn: await isOn(), address: null, problem };
     }
   }
 
@@ -337,7 +353,7 @@ export function createTailscaleSwitch({
   }
 
   return {
-    flip: (action: TailscaleRequest["action"]) => enqueue(() => answer(action)),
+    flip: (action: TailscaleAction) => enqueue(() => answer(action)),
     /** Call it before the server's port is free: the next program on it would get the requests of the phone. */
     release: async (): Promise<void> => {
       isReleased = true;
@@ -348,12 +364,4 @@ export function createTailscaleSwitch({
       await Promise.race([removed, timeout]);
     },
   };
-}
-
-export async function answerTailscaleRequest(
-  message: unknown,
-  flip: ReturnType<typeof createTailscaleSwitch>["flip"],
-): Promise<TailscaleReply | null> {
-  const request = parseOrNull(tailscaleRequestSchema, message);
-  return request ? { type: "tailscale", id: request.id, state: await flip(request.action) } : null;
 }

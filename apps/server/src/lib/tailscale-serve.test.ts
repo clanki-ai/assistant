@@ -1,11 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { openDesktopSettings } from "./settings.ts";
-import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
+import { createTailscaleSwitch } from "./tailscale-serve.ts";
 
 vi.mock(import("@clanki/contracts/log"));
 
@@ -43,13 +42,21 @@ const PROGRAM = join(programFolder, "tailscale");
 writeFileSync(PROGRAM, FAKE, { mode: 0o755 });
 
 let folder: string;
+let isOn: boolean;
+let isReadOnly: boolean;
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "clanki-tailscale-"));
+  isOn = false;
+  isReadOnly = false;
+  vi.stubEnv("FAKE_STATE", folder);
   write("status.json", READY);
   write("serve.json", null);
   write("mapping.json", mapping("TARGET"));
 });
-afterEach(() => rmSync(folder, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(folder, { recursive: true, force: true });
+});
 afterAll(() => rmSync(programFolder, { recursive: true, force: true }));
 
 function write(name: string, content: unknown): void {
@@ -73,10 +80,18 @@ const toPort = (port: number) => mapping(`http://127.0.0.1:${port}`);
 
 const start = (port = PORT, programs = [PROGRAM], timeoutMs = 10_000) =>
   createTailscaleSwitch({
-    settings: openDesktopSettings(join(folder, "desktop-settings.json")),
+    settings: {
+      isOn: () => Promise.resolve(isOn),
+      turn: (next) => {
+        if (isReadOnly) {
+          return Promise.reject(new Error("The disk is full"));
+        }
+        isOn = next;
+        return Promise.resolve();
+      },
+    },
     file: join(folder, "record.json"),
     port,
-    env: { ...process.env, FAKE_STATE: folder },
     programs,
     timeoutMs,
   });
@@ -301,8 +316,7 @@ it("leaves the mapping alone when it cannot read whether that is its own", async
 it("stays off when that cannot be saved", async () => {
   const flip = open();
   await flip("on");
-  // In the way of the file.
-  mkdirSync(join(folder, "desktop-settings.json.new"));
+  isReadOnly = true;
   expect(await flip("off")).toStrictEqual({ ...OFF, problem: "failed" });
   expect(read("serve.json").trim()).toBe("{}");
   expect(await flip("check")).toMatchObject({ isOn: false });
@@ -338,16 +352,4 @@ it("knows its mapping again when making it and the check after it both failed", 
 
   expect(await open()("off")).toStrictEqual(OFF);
   expect(read("serve.json").trim()).toBe("{}");
-});
-
-it("answers only the three questions, and nothing in them reaches the program", async () => {
-  const flip = open();
-  const ask = (message: unknown) => answerTailscaleRequest(message, flip);
-  const request = { type: "tailscale", id: 7, action: "on" };
-
-  expect(await ask({ ...request, action: "funnel" })).toBeNull();
-  expect(await ask({ ...request, port: 22 })).toBeNull();
-  expect(await ask("ready")).toBeNull();
-  expect(read("calls")).toBe("");
-  expect(await ask(request)).toStrictEqual({ type: "tailscale", id: 7, state: ON });
 });

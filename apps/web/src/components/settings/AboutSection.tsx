@@ -85,7 +85,7 @@ function DiskSpace() {
   ) : null;
 }
 
-/** One when the desktop app runs the server, and otherwise of both. */
+/** Of the server, and in the desktop app also of that. */
 function Versions({ server, app }: Pick<ReturnType<typeof useUpdates>, "server" | "app">) {
   useQuery(lookForUpdateQuery());
   useQuery(isDesktopApp ? lookForAppUpdateQuery() : null);

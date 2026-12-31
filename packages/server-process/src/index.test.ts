@@ -26,13 +26,12 @@ function start(program: string, signal?: AbortSignal) {
 }
 
 it("waits for a server that updates its database, however long that takes", async () => {
-  const server = await start(`
+  const starting = start(`
     process.send("migrating");
     setTimeout(() => { process.send("migrated"); process.send("ready"); }, ${TIMEOUT_MS + 200});
   `);
-  expect(server.isRunning()).toBe(true);
-  await server.stop();
-  expect(server.isRunning()).toBe(false);
+  const { stop } = await starting;
+  await expect(stop()).resolves.toBeUndefined();
 });
 
 it("gives up on a server that hangs after it updated its database", async () => {

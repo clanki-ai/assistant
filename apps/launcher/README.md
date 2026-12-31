@@ -1,6 +1,7 @@
 # Clanki as a server
 
-Runs the server without the desktop app. [docs/run-a-server.md](../../docs/run-a-server.md) says how to
+Installs the server as a service and keeps it up to date, for the desktop app and for a computer without
+it. [docs/run-a-server.md](../../docs/run-a-server.md) says how to
 use it.
 
 `install.sh` puts each version in `server/versions` of the data folder, with a link `current` to the one

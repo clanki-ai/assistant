@@ -1,8 +1,12 @@
 # Clanki for the Mac
 
-The desktop app runs Clanki's server on your Mac and shows it in a window. With a server that
-[install.sh](../launcher/README.md) installed, it opens that one instead, and gets its address from
-`clanki start`. [AGENTS.md](../../AGENTS.md) says how to run it from source.
+The desktop app is a window onto a Clanki server, on this Mac or on another computer. "Use this
+computer" installs the server with the [install.sh](../launcher/README.md) that the app carries, which
+makes it a service. The app gets its address from `clanki start`, which also starts it when it does not
+run.
+
+From source, the app gets a server that `scripts/start.ts` starts and stops with it.
+[AGENTS.md](../../AGENTS.md) says how to run it.
 
 ## Build the installer
 
@@ -45,8 +49,8 @@ bottom of the sidebar shows the notes of the release and restarts to install it,
 Update" in the menu does that right away. Until then a check
 mark is there, with the version of the app as its tooltip.
 
-An app that uses a server on another computer has its own version and update. The button at the bottom
-of the sidebar and the one in Settings, About then update both: first the server, then the app.
+The server has its own version and update, also on the same Mac. The button at the bottom of the sidebar
+and the one in Settings, About update both: first the server, then the app.
 "Restart to Update" in the menu is only about the app.
 
 To try an update out, build two versions with `CLANKI_VERSION`, both signed, serve the folder of

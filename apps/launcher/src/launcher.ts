@@ -30,8 +30,6 @@ function start(version: string, startTimeoutMs?: number): Promise<Server> {
     home,
     env: { LAUNCHER: "1" },
     logFile: serverLog,
-    // Or it could still change the database that the next launcher has put back.
-    isInSameGroup: true,
     execPath: node,
     signal: stopping.signal,
     ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),

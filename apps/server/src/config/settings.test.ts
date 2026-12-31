@@ -11,7 +11,12 @@ const { settingsFile } = setUpTestHome();
 const load = () => Effect.runPromise(loadSettings);
 const readFile = (): unknown => JSON.parse(readFileSync(settingsFile, "utf8"));
 
-const DEFAULTS = { ai: { chat: null }, timeZone: null, updates: { isAutomatic: null } };
+const DEFAULTS = {
+  ai: { chat: null },
+  timeZone: null,
+  tailscale: { isOn: null },
+  updates: { isAutomatic: null },
+};
 
 it("has defaults without a file, and writes only what differs from them", async () => {
   expect(await load()).toStrictEqual(DEFAULTS);
@@ -19,6 +24,7 @@ it("has defaults without a file, and writes only what differs from them", async 
   const changed = {
     ai: { chat: { provider: "claude" as const, model: null } },
     timeZone: "Asia/Tokyo",
+    tailscale: { isOn: null },
     updates: { isAutomatic: false },
   };
   await Effect.runPromise(updateSettings(() => changed));

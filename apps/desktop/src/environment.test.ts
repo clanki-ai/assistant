@@ -32,9 +32,9 @@ describe("parseEnvironment", () => {
     });
   });
 
-  it("shows a development server only from source, as the page is trusted", () => {
-    const env = { CLANKI_DESKTOP_DEV_SERVER: "http://127.0.0.1:1234" };
-    expect(parseEnvironment(env, false).devServerUrl).toBe("http://127.0.0.1:1234");
-    expect(parseEnvironment(env, true).devServerUrl).toBeNull();
+  it("takes the address of a server only from source, as its pages are trusted", () => {
+    const env = { CLANKI_DESKTOP_SERVER: "http://127.0.0.1:1234" };
+    expect(parseEnvironment(env, false).sourceServer?.origin).toBe("http://127.0.0.1:1234");
+    expect(parseEnvironment(env, true).sourceServer).toBeNull();
   });
 });

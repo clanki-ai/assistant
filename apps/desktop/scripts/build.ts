@@ -8,14 +8,14 @@ import { appendFileSync, cpSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
-import { buildServer, bundle, readVersion, writeManifest } from "@clanki/bundle";
+import { buildWeb, bundle, readVersion, writeManifest } from "@clanki/bundle";
 import { Arch, build as buildInstaller, Platform } from "electron-builder";
 
 const desktop = dirname(import.meta.dirname);
 const repository = join(desktop, "../..");
 const output = join(repository, "dist/desktop");
 const app = join(output, "app");
-const server = join(output, "server");
+const web = join(output, "web");
 const installer = join(output, "installer");
 
 const signed = process.argv.includes("--signed");
@@ -24,7 +24,7 @@ const appOnly = process.argv.includes("--dir");
 /** A release passes its tag on. */
 const version = process.env.CLANKI_VERSION?.replace(/^v/, "") ?? "0.0.0";
 
-/** For the virtual machine of `packages/vm`. The app looks at the version of Darwin before it updates. */
+/** For the virtual machine of the server. The app looks at the version of Darwin before it updates. */
 const OLDEST_MACOS = { version: "14.0", darwin: "23.0.0" };
 
 async function buildApp() {
@@ -39,8 +39,7 @@ async function buildApp() {
 }
 
 rmSync(output, { recursive: true, force: true });
-// The server outside the archive of the app, because a process of its own runs it and loads binaries.
-await Promise.all([buildServer(server), buildApp()]);
+await Promise.all([buildWeb(web), buildApp()]);
 
 const require = createRequire(import.meta.url);
 // The path of its program. The first use of the package downloads it.
@@ -57,10 +56,10 @@ await buildInstaller({
     electronVersion: readVersion(dirname(require.resolve("electron/package.json"))),
     electronDist: dirname(electronApp),
     files: ["main.mjs", "package.json"],
-    // Not as `extraResources`, which leave `node_modules` out. Before signing, which covers its binaries.
     afterPack: ({ appOutDir }) => {
       const resources = join(appOutDir, "Clanki.app/Contents/Resources");
-      cpSync(server, join(resources, "server"), { recursive: true, verbatimSymlinks: true });
+      cpSync(web, join(resources, "web"), { recursive: true });
+      cpSync(join(repository, "apps/launcher/install.sh"), join(resources, "install.sh"));
       // The app that Electron shows without one of its own.
       rmSync(join(resources, "default_app.asar"));
       // The notices of Chromium and the rest of Electron, which the settings point to.
@@ -70,8 +69,8 @@ await buildInstaller({
       );
     },
     protocols: [{ name: "Clanki", schemes: ["clanki"] }],
-    // `runAsNode` stays on: the app starts its server by running itself as Node.
     electronFuses: {
+      runAsNode: false,
       enableNodeCliInspectArguments: false,
       // Nothing signs an unsigned build after the change, which voids the signature it had.
       resetAdHocDarwinSignature: !signed,
