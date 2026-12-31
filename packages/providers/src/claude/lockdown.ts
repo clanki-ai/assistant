@@ -5,6 +5,7 @@ import * as Result from "effect/Result";
 import { z } from "zod";
 
 import { foreignToolError } from "../errors.ts";
+import { createFence, neutralize } from "../outside-content.ts";
 import type { Block, SearchResults, WebSearch } from "../session.ts";
 import { parseSupportedVersion } from "./program.ts";
 
@@ -117,6 +118,35 @@ export function findSearchResults(message: SDKMessage): SearchResults[] {
     part.type === "tool_result" ? [{ id: part.tool_use_id, addresses }] : [],
   );
 }
+
+const searchResultsSchema = z.looseObject({ results: z.array(z.json()) });
+
+/** Claude Code runs the search itself, so its results do not come through the gate. */
+export const FENCE_SEARCH_RESULTS = {
+  PostToolUse: [
+    {
+      matcher: WEB_SEARCH_TOOL,
+      hooks: [
+        (input) => {
+          if (input.hook_event_name !== "PostToolUse") {
+            return Promise.resolve({});
+          }
+          const output = searchResultsSchema.parse(input.tool_response);
+          const { start, end } = createFence();
+          const results = z
+            .array(z.json())
+            .parse(JSON.parse(neutralize(JSON.stringify(output.results))));
+          return Promise.resolve({
+            hookSpecificOutput: {
+              hookEventName: "PostToolUse",
+              updatedToolOutput: { ...output, results: [start, ...results, end] },
+            },
+          });
+        },
+      ],
+    },
+  ],
+} satisfies Options["hooks"];
 
 export class ClaudeGuard {
   private readonly allowed: ReadonlySet<string>;

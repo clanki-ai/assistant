@@ -118,7 +118,9 @@ it("runs a tool once the user approves it, with the recorded input, until it is 
     expect(await loadChat(chat.id)).toMatchObject({ messages: [{}, { status: "done" }] }),
   );
   expect(notes.calls).toStrictEqual([{ name: "create_note", input: { text: "Buy milk" } }]);
-  expect(results).toMatchObject([{ text: "Did create_note", isError: false }, { isError: true }]);
+  // Marked as content from outside, because the server wrote it.
+  const text: unknown = expect.stringMatching(/^<outside_content id="\w+">\nDid create_note\n<\//);
+  expect(results).toMatchObject([{ text, isError: false }, { isError: true }]);
 
   await setApproval(id, "create_note", "allow");
   await ask(Schema.Unknown, "POST", `/api/chats/${chat.id}/messages`, { text: "call-2" });

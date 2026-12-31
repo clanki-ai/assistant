@@ -47,8 +47,10 @@ export type AgentTool = {
   needsApproval: boolean | Effect.Effect<boolean> | ((input: unknown) => Effect.Effect<boolean>);
   /** Once it worked, the answer is complete, also without any text. */
   endsTurn?: boolean | undefined;
-  /** Only to show and record it. */
+  /** Of a connected server. Its results count as text from outside. */
   origin?: ToolOrigin | undefined;
+  /** Whether others can have written what it returns, such as a mail in a row. */
+  returnsOutsideContent?: boolean | undefined;
   /**
    * Turns the input into what `execute` gets, before it is recorded and shown. For what the user has to
    * see but the model does not say, such as what an event is now. When it fails, nobody is asked.

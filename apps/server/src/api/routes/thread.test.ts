@@ -28,6 +28,7 @@ import { cleanUpChats, startDeliveringMessages, stopAllChats } from "#/lib/chats
 import { listNotes } from "#/lib/notes.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
+import { readFenced } from "#/test/fence.ts";
 import { setUpTestHome } from "#/test/home.ts";
 import { testSession } from "#/test/session.ts";
 
@@ -394,7 +395,9 @@ it("leads a notification about a task to the thread, and tells the thread what t
 
   await send(chatId, "What does it need?");
   await settled(chatId, 4);
-  expect(JSON.parse(state)).toMatchObject({ waitsFor: [{ questions: ["Which weekend?"] }] });
+  expect(JSON.parse(readFenced(state))).toMatchObject({
+    waitsFor: [{ questions: ["Which weekend?"] }],
+  });
   expect((await answerQuestion(id, "ask-1")).status).toBe(200);
   await settled(chatId, 6);
 });
@@ -413,7 +416,7 @@ it("does not report a task that the assistant stopped", async () => {
   await send(chatId, "Next");
 
   await settled(chatId, 6);
-  expect(JSON.parse(result)).toMatchObject({ id, state: "stopped" });
+  expect(JSON.parse(readFenced(result))).toMatchObject({ id, state: "stopped" });
   expect(reportsIn(heard)).toStrictEqual([]);
 });
 
@@ -1298,7 +1301,8 @@ it("lets the user or the assistant cancel a planned task", async () => {
   const results: unknown[] = [];
   script.set("Forget it", async (turn) => {
     for (const name of ["list_background_tasks", "stop_background_task", "list_background_tasks"]) {
-      results.push(JSON.parse((await call(turn, name, { id: dentist?.id })).text));
+      const { text } = await call(turn, name, { id: dentist?.id });
+      results.push(JSON.parse(name === "stop_background_task" ? readFenced(text) : text));
     }
   });
   await send(chatId, "Forget it");

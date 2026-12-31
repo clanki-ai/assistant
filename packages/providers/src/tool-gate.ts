@@ -18,6 +18,7 @@ import {
   OutcomeNotSaved,
   TurnEnded,
 } from "./errors.ts";
+import { fence } from "./outside-content.ts";
 import type { ToolCallStore } from "./tool-calls.ts";
 import type { AgentTool, SessionEvent, ToolOutcome } from "./types.ts";
 
@@ -341,25 +342,32 @@ export function createToolGate(options: {
   return { authorize, run, decide, close };
 }
 
-const execute = ({ id, tool, input }: OpenCall, turnEnd: AbortSignal): Effect.Effect<ToolResult> =>
-  Effect.suspend(() => tool.execute(input, turnEnd, id)).pipe(
+const execute = (
+  { id, tool, input }: OpenCall,
+  turnEnd: AbortSignal,
+): Effect.Effect<ToolResult> => {
+  const describe = (text: string) =>
+    limit(text, tool.origin || tool.returnsOutsideContent ? fence : (kept) => kept);
+  return Effect.suspend(() => tool.execute(input, turnEnd, id)).pipe(
     Effect.map((result) => ({
-      text: limit(typeof result === "string" ? result : JSON.stringify(result ?? null)),
+      text: describe(typeof result === "string" ? result : JSON.stringify(result ?? null)),
       isError: false,
     })),
     Effect.catchCause((cause) => {
       const error = Cause.squash(cause);
       return Effect.succeed({
-        text: error instanceof Error ? limit(error.message) : "The tool failed.",
+        text: error instanceof Error ? describe(error.message) : "The tool failed.",
         isError: true,
       });
     }),
   );
+};
 
-function limit(result: string): string {
+/** Wraps only what is left of it, so that the cut never takes the end of a fence. */
+function limit(result: string, wrap: (kept: string) => string): string {
   const bytes = Buffer.from(result);
   if (bytes.byteLength <= MAX_RESULT_BYTES) {
-    return result;
+    return wrap(result);
   }
-  return `${bytes.subarray(0, MAX_RESULT_BYTES).toString()}\n[Result cut off here: it was too long. Ask for less: only the columns you need, and fewer rows.]`;
+  return `${wrap(bytes.subarray(0, MAX_RESULT_BYTES).toString())}\n[Result cut off here: it was too long. Ask for less: only the columns you need, and fewer rows.]`;
 }
