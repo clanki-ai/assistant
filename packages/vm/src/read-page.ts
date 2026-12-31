@@ -3,8 +3,9 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { connect, getChromium } from "./devtools.ts";
 import { PageUnreadable } from "./errors.ts";
-import { type OpenProgram, Vm } from "./index.ts";
+import { Vm } from "./index.ts";
 
 export const pageSchema = Schema.Struct({
   /** Where it ended up, which can differ from where it began. */
@@ -29,12 +30,7 @@ const SETTLED_AFTER_MS = 2_500;
 const STOP_WAITING_AFTER_MS = 20_000;
 const TIME_LIMIT = "45 seconds";
 
-/** What the page sends is from a stranger, and must not fill the memory of the server. */
-export const MAX_MESSAGE_BYTES = 10_000_000;
-
-/** Its input and output are those of the browser for DevTools, so nothing listens on a port. */
-const BROWSER =
-  'exec /headless-shell/headless-shell --no-sandbox --disable-gpu --window-size=1280,2000 --user-data-dir="$(mktemp -d)" --remote-debugging-pipe about:blank 3<&0 4>&1 >/dev/null 2>&1';
+const MAX_MESSAGE_BYTES = 10_000_000;
 
 const READ = `(() => {
   const links = new Map();
@@ -54,13 +50,6 @@ const READ = `(() => {
   };
 })()`;
 
-const messageSchema = Schema.fromJsonString(
-  Schema.Struct({
-    id: Schema.optionalKey(Schema.Number),
-    method: Schema.optionalKey(Schema.String),
-    result: Schema.optionalKey(Schema.Unknown),
-  }),
-);
 const targetSchema = Schema.Struct({ targetId: Schema.String });
 const sessionSchema = Schema.Struct({ sessionId: Schema.String });
 const navigationSchema = Schema.Struct({ errorText: Schema.optionalKey(Schema.String) });
@@ -72,54 +61,12 @@ const BLOCKED = '{"code":"network_policy_denied"';
 
 const broken = () => new PageUnreadable("The browser stopped while it opened this page.");
 
-/** Talks to the browser, one question after the other. */
-function connect({ write, read }: OpenProgram) {
-  let received = Buffer.alloc(0);
-  let lastId = 0;
-
-  const send = (method: string, params: object, sessionId?: string) => {
-    lastId += 1;
-    const message = JSON.stringify({ id: lastId, method, params, sessionId });
-    return Effect.as(write(`${message}\0`), lastId);
-  };
-
-  const receive = Effect.gen(function* () {
-    let end = received.indexOf(0);
-    while (end < 0) {
-      const piece = yield* read;
-      if (piece === null || received.length > MAX_MESSAGE_BYTES) {
-        return yield* Effect.fail(broken());
-      }
-      const from = received.length;
-      received = Buffer.concat([received, piece]);
-      end = received.indexOf(0, from);
-    }
-    const text = received.subarray(0, end).toString();
-    received = received.subarray(end + 1);
-    return yield* Effect.mapError(Schema.decodeUnknownEffect(messageSchema)(text), broken);
-  });
-
-  return Effect.fnUntraced(function* (method: string, params: object, sessionId?: string) {
-    const id = yield* send(method, params, sessionId);
-    for (;;) {
-      const message = yield* receive;
-      if (message.id === id) {
-        return message.result;
-      }
-      // A page waits for ever for the answer to one.
-      if (message.method === "Page.javascriptDialogOpening") {
-        yield* send("Page.handleJavaScriptDialog", { accept: false }, sessionId);
-      }
-    }
-  });
-}
-
 const parse =
   <A>(schema: Schema.Codec<A, unknown>) =>
   (value: unknown) =>
     Effect.mapError(Schema.decodeUnknownEffect(schema)(value), broken);
 
-function explain(error: string): string {
+export function explain(error: string): string {
   if (error.includes("ERR_NAME_NOT_RESOLVED")) {
     return "There is no website at this address.";
   }
@@ -134,10 +81,8 @@ function explain(error: string): string {
  * whole page is from a stranger.
  */
 export const readPage = Effect.fn("readPage")(function* (address: string) {
-  // Otherwise the page would show its times in UTC, and nothing would say so.
-  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-  const browser = yield* Vm.use((vm) => vm.open("env", [`TZ=${timeZone}`, "sh", "-c", BROWSER]));
-  const ask = connect(browser);
+  const browser = yield* Vm.use((vm) => vm.open(...getChromium(2000)));
+  const { ask } = yield* connect(browser, { maxBytes: MAX_MESSAGE_BYTES });
   const work = Effect.gen(function* () {
     const target = yield* ask("Target.createTarget", { url: "about:blank" });
     const { targetId } = yield* parse(targetSchema)(target);

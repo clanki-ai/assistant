@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 import type { Key, Target } from "@clanki/contracts/chats/browse";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -17,6 +18,7 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 
+import { connect, getChromium } from "./devtools.ts";
 import {
   ActionImpossible,
   NoBrowserFree,
@@ -25,16 +27,17 @@ import {
   VmFailed,
   type VmUnsupported,
 } from "./errors.ts";
-import type { OpenProgram, StartVm, VmSettings } from "./index.ts";
-import { startMicrosandbox } from "./microsandbox.ts";
-import { MAX_MESSAGE_BYTES, MAX_TEXT } from "./read-page.ts";
+import { type StartVm, startVm, type VmSettings } from "./index.ts";
+import { CLICK, FILL, FIND_PLACE, FOCUS, SUMMARY } from "./page-scripts.ts";
+import { type Line, readTree, toWords, treeSchema, writeLine } from "./page-tree.ts";
+import { explain, MAX_TEXT } from "./read-page.ts";
 
 export type BrowserPage = {
   /** Where it ended up, which can differ from where it began. */
   address: string;
   title: string;
   /**
-   * A line for each element: its number, `[i]` when a visitor can use it, its role, its label, and the
+   * A line for each element: its number, `[i]` when it is a control, its role, its label, and the
    * value of a field. An element keeps its number, and no other element of this browser gets it.
    */
   text: string;
@@ -42,240 +45,383 @@ export type BrowserPage = {
   isCutOff: boolean;
 };
 
+/** `hasChanged` tells apart an action that did nothing. */
+export type UsedPage = BrowserPage & { hasChanged: boolean };
+
 export type Field = { target: Target; value: string };
 
 /** The page that was open is gone after `VmFailed`, and the next `open` starts a new browser. */
 type Failure = NoBrowserFree | PageChanged | PageUnreadable | VmFailed | VmUnsupported;
 
-const MAX_BROWSERS = 4;
-const MEMORY_MIB = 256;
+/** Each takes some 750 MB. */
+const MAX_BROWSERS = 2;
 /** Somebody can be waiting for the answer. */
 const PLACE_LIMIT = "1 minute";
 
-/** The release 1.0.11 of 2026-12-25. */
-const IMAGE =
-  "docker.io/lightpanda/browser@sha256:a289d34334a95307e8143d3925cd1d5fe80c55321d0daac00dafba535147bb8d";
-
 /**
  * The page with the filled in form is lost when it stops, so this gives the user time to notice and
- * answer an approval. Longer would keep some 335 MB, and the place of another piece of work.
+ * answer an approval. Longer would keep the memory, and the place of another piece of work.
  */
 const IDLE_TIME: Duration.Input = "5 minutes";
 
-const OPEN_LIMIT_MS = 20_000;
-/** A page that keeps loading is given as it is by then. */
+const OPEN_LIMIT = "20 seconds";
+const CHECK_EVERY = "250 millis";
+/** After the last change, when the page loads nothing any more. */
+const QUIET_MS = 500;
+/** Some pages keep a request open for as long as they are. */
+const QUIET_WHILE_LOADING_MS = 2_500;
+/** A page that keeps changing is given as it is by then. */
 const SETTLE_LIMIT_MS = 10_000;
-/** The browser itself ends a script of a page that runs for 30 seconds. */
+/** Something can be on top of an element for a moment, such as a sign that the page is loading. */
+const COVERED_LIMIT_MS = 3_000;
 const TIME_LIMIT = "75 seconds";
 
+/** The tree of a very long page is 10 MB. */
+const MAX_MESSAGE_BYTES = 40_000_000;
 const MAX_LABEL = 200;
 
-const TOOLS = "goto,tree,nodeDetails,getUrl,waitForState,click,fill,press";
+const KEY_CODES: Record<Key, number> = {
+  Enter: 13,
+  Tab: 9,
+  Escape: 27,
+  ArrowLeft: 37,
+  ArrowUp: 38,
+  ArrowRight: 39,
+  ArrowDown: 40,
+};
 
-const answerSchema = Schema.fromJsonString(
-  Schema.Struct({
-    id: Schema.optionalKey(Schema.Unknown),
-    result: Schema.optionalKey(
-      Schema.Struct({
-        content: Schema.optionalKey(Schema.Array(Schema.Struct({ text: Schema.String }))),
-        _meta: Schema.optionalKey(
-          Schema.Struct({ "io.lightpanda/errorCode": Schema.optionalKey(Schema.String) }),
-        ),
-      }),
-    ),
+const targetsSchema = Schema.Struct({
+  targetInfos: Schema.Array(Schema.Struct({ targetId: Schema.String, type: Schema.String })),
+});
+const createdSchema = Schema.Struct({ targetId: Schema.String });
+const attachedSchema = Schema.Struct({ sessionId: Schema.String });
+const frameSchema = Schema.Struct({
+  frameTree: Schema.Struct({
+    frame: Schema.Struct({
+      id: Schema.String,
+      loaderId: Schema.String,
+      url: Schema.String,
+      urlFragment: Schema.optionalKey(Schema.String),
+    }),
   }),
+});
+const navigationSchema = Schema.Struct({ errorText: Schema.optionalKey(Schema.String) });
+const worldSchema = Schema.Struct({ executionContextId: Schema.Number });
+const nodeSchema = Schema.Struct({ object: Schema.Struct({ objectId: Schema.String }) });
+const resultOf = <A>(value: Schema.Codec<A, unknown>) =>
+  Schema.Struct({ result: Schema.Struct({ value }) });
+const summarySchema = resultOf(Schema.String);
+const placeSchema = resultOf(
+  Schema.Union([
+    Schema.Struct({ x: Schema.Number, y: Schema.Number }),
+    Schema.Literals(["covered", "none"]),
+  ]),
 );
-type Answer = typeof answerSchema.Type;
+const focusSchema = resultOf(Schema.Boolean);
+const clickedSchema = resultOf(Schema.Literal(true));
+const fillSchema = resultOf(Schema.Literals(["type", "done", "impossible"]));
+const requestSchema = Schema.Struct({ requestId: Schema.String });
 
-const detailsSchema = Schema.fromJsonString(
-  Schema.Struct({ role: Schema.String, name: Schema.optionalKey(Schema.String) }),
-);
-
-const stopped = (cause?: unknown) =>
-  new VmFailed("The browser stopped, and its page is gone. Open the address again.", { cause });
 const noPage = () => new PageChanged("No page is open any more. Open the address again.");
+const gone = (element: number) => new PageChanged(`The page has no element ${element} now.`);
+const impossible = ({ element, role }: Target) =>
+  new ActionImpossible(`This is not possible with element ${element} (${role}).`);
 
-/** The first line is the page itself: `1 RootWebArea 'Title'`. */
-const ROOT = /^\d+ RootWebArea(?: '(.*)')?\n?/;
+type OpenPage = {
+  address: string;
+  title: string;
+  lines: ReadonlyArray<Line & { element: number }>;
+  text: string;
+};
 
-/** What a line of the page names, without the value of a field. */
-const NAME = /^ *\d+(?: \[[^\]]*\])?(?: [\w-]+)? '(.*?)'(?= value=| options=| \[|$)/;
+const isText = (text: string) => text !== "";
 
-const isText = (text: string | undefined) => text !== undefined && text.trim() !== "";
-
-function findTextNearby(tree: string, element: number): string[] {
-  const lines = tree.replace(ROOT, "").split("\n");
-  const index = lines.findIndex((line) => Number.parseInt(line, 10) === element);
-  const names = lines.map((line) => NAME.exec(line)?.[1]);
+function findTextNearby(lines: OpenPage["lines"], index: number): string[] {
+  const names = lines.map(({ name }) => name);
   return [names.slice(0, index).findLast(isText), names.slice(index + 1).find(isText)].flatMap(
     (text) => (text === undefined ? [] : [text.slice(0, MAX_LABEL)]),
   );
 }
 
-function explain(message: string): string {
-  return message.includes("CouldntResolveHost")
-    ? "There is no website at this address."
-    : `The website did not answer (${message}).`;
-}
-
-/**
- * Answers go through a queue, because a call that is interrupted while it reads would take a piece of
- * the next answer with it.
- */
-const receiveAnswers = Effect.fnUntraced(function* ({ read }: OpenProgram) {
-  const answers = yield* Queue.unbounded<Answer, VmFailed>();
-  let received = Buffer.alloc(0);
-  const receive = Effect.gen(function* () {
-    for (;;) {
-      const piece = yield* read;
-      if (piece === null || received.length > MAX_MESSAGE_BYTES) {
-        return yield* Effect.fail(stopped());
-      }
-      received = Buffer.concat([received, piece]);
-      for (let end = received.indexOf("\n"); end >= 0; end = received.indexOf("\n")) {
-        const line = received.subarray(0, end).toString();
-        received = received.subarray(end + 1);
-        const answer = Schema.decodeUnknownEffect(answerSchema)(line);
-        yield* Queue.offer(answers, yield* Effect.mapError(answer, stopped));
-      }
-    }
-  });
-  yield* Effect.forkScoped(
-    Effect.catchTag(receive, "VmFailed", (error) => Queue.fail(answers, stopped(error))),
-  );
-  return answers;
-});
-
-/** Talks to the MCP server that Lightpanda has itself, over its input and output. */
 const startBrowser = Effect.fnUntraced(function* (start: StartVm) {
   const { open } = yield* start;
-  // Otherwise pages would show their times in UTC, and nothing would say so.
-  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-  const program = yield* open("env", [
-    "LIGHTPANDA_DISABLE_TELEMETRY=true",
-    "lightpanda",
-    "mcp",
-    "--timezone",
-    timeZone,
-    "--tools",
-    TOOLS,
-  ]);
-  const answers = yield* receiveAnswers(program);
-  let lastId = 0;
-
-  const ask = Effect.fnUntraced(function* (method: string, params: object) {
-    lastId += 1;
-    const id = lastId;
-    const message = JSON.stringify({ jsonrpc: "2.0", id, method, params });
-    yield* Effect.mapError(program.write(`${message}\n`), stopped);
-    for (;;) {
-      const answer = yield* Queue.take(answers);
-      if (answer.id === id) {
-        return answer.result ?? (yield* Effect.fail(stopped()));
+  const loading = new Set<string>();
+  let session = "";
+  const program = yield* open(...getChromium(1000));
+  const { ask, end } = yield* connect(program, {
+    maxBytes: MAX_MESSAGE_BYTES,
+    onEvent: ({ method, params, sessionId }) => {
+      const request = Schema.decodeUnknownOption(requestSchema)(params);
+      if (sessionId !== session || Option.isNone(request)) {
+        return;
       }
+      const { requestId } = request.value;
+      if (method === "Network.requestWillBeSent") {
+        loading.add(requestId);
+      } else if (method === "Network.loadingFinished" || method === "Network.loadingFailed") {
+        loading.delete(requestId);
+      }
+    },
+  });
+
+  const tell = (method: string, params?: object) =>
+    Effect.suspend(() => ask(method, params, session));
+  /** Nothing when the browser could not do it, also because the page is moving on to another one. */
+  const get = <A>(schema: Schema.Codec<A, unknown>, method: string, params?: object) =>
+    Effect.map(tell(method, params), Schema.decodeUnknownOption(schema));
+
+  let tab = "";
+  const useTab = Effect.fnUntraced(function* (targetId: string) {
+    const answer = yield* ask("Target.attachToTarget", { targetId, flatten: true });
+    const attached = Schema.decodeUnknownOption(attachedSchema)(answer);
+    if (Option.isSome(attached)) {
+      tab = targetId;
+      session = attached.value.sessionId;
+      loading.clear();
+      yield* tell("Page.enable");
+      yield* tell("Network.enable", { maxTotalBufferSize: 0 });
+    }
+  });
+  const closeOtherTabs = Effect.fnUntraced(function* (tabs: readonly string[]) {
+    yield* Effect.forEach(
+      tabs.filter((targetId) => targetId !== tab),
+      (targetId) => ask("Target.closeTarget", { targetId }),
+    );
+  });
+  const listTabs = Effect.map(ask("Target.getTargets"), (answer) =>
+    Option.match(Schema.decodeUnknownOption(targetsSchema)(answer), {
+      onNone: () => [],
+      onSome: ({ targetInfos }) =>
+        targetInfos.filter(({ type }) => type === "page").map(({ targetId }) => targetId),
+    }),
+  );
+  /** Only one page is open at a time, so a link that opens a new window replaces the page. */
+  const followNewTab = Effect.gen(function* () {
+    const tabs = yield* listTabs;
+    const newest = tabs.find((targetId) => targetId !== tab);
+    if (newest !== undefined) {
+      yield* useTab(newest);
+      yield* closeOtherTabs(tabs);
     }
   });
 
-  const use = Effect.fnUntraced(function* (name: string, input: object) {
-    const { content = [], _meta } = yield* ask("tools/call", { name, arguments: input });
-    return {
-      text: content.map(({ text }) => text).join("\n"),
-      error: _meta?.["io.lightpanda/errorCode"] ?? null,
-    };
+  const created = yield* ask("Target.createTarget", { url: "about:blank" });
+  yield* Option.match(Schema.decodeUnknownOption(createdSchema)(created), {
+    onNone: () => end,
+    onSome: ({ targetId }) => useTab(targetId),
   });
-
-  yield* ask("initialize", {
-    protocolVersion: "2025-06-18",
-    capabilities: {},
-    clientInfo: { name: "clanki", version: "0" },
-  });
+  yield* closeOtherTabs(yield* listTabs);
 
   const browser = randomUUID();
   const turn = yield* Semaphore.make(1);
 
-  const readTree = Effect.gen(function* () {
-    const { text, error } = yield* use("tree", {});
-    return error === null ? text : yield* Effect.fail(noPage());
-  });
-
-  const look = Effect.gen(function* () {
-    yield* use("waitForState", { state: "networkidle", timeout: SETTLE_LIMIT_MS });
-    const tree = yield* readTree;
-    const { text: address } = yield* use("getUrl", {});
-    const text = tree.replace(ROOT, "").trimEnd();
-    const page: BrowserPage = {
-      address,
-      title: ROOT.exec(tree)?.[1] ?? "",
-      // Half a number would be the number of another element.
-      text: text.length > MAX_TEXT ? text.slice(0, MAX_TEXT).replace(/\n *\d*$/, "") : text,
-      isCutOff: text.length > MAX_TEXT,
-    };
-    return page;
-  });
-
-  const inspect = Effect.fnUntraced(function* (element: number) {
-    const tree = yield* readTree;
-    // Lightpanda still finds an element that the page removed or hid, and would click it.
-    if (!new RegExp(`^ *${element}(?: |$)`, "m").test(tree)) {
-      return yield* Effect.fail(new PageChanged(`The page has no element ${element} now.`));
+  // The numbers of Chromium begin again on another website.
+  let numbered = { loaderId: "", elements: new Map<number, number>() };
+  let lastElement = 0;
+  const getNumber = (node: number) => {
+    const known = numbered.elements.get(node);
+    if (known !== undefined) {
+      return known;
     }
-    const details = yield* use("nodeDetails", { backendNodeId: element });
-    const { role, name = "" } = yield* Effect.mapError(
-      Schema.decodeUnknownEffect(detailsSchema)(details.text),
-      () => new PageChanged(`The page has no element ${element} now.`),
-    );
-    const { text: address } = yield* use("getUrl", {});
+    lastElement += 1;
+    numbered.elements.set(node, lastElement);
+    return lastElement;
+  };
+
+  const getFrame = Effect.map(
+    get(frameSchema, "Page.getFrameTree"),
+    Option.map(({ frameTree }) => frameTree.frame),
+  );
+  const read: Effect.Effect<OpenPage, VmFailed> = Effect.suspend(() =>
+    Effect.gen(function* () {
+      const frame = yield* getFrame;
+      const tree = yield* get(treeSchema, "Accessibility.getFullAXTree");
+      const after = yield* getFrame;
+      if (
+        Option.isNone(frame) ||
+        Option.isNone(tree) ||
+        Option.isNone(after) ||
+        after.value.loaderId !== frame.value.loaderId
+      ) {
+        yield* Effect.sleep(CHECK_EVERY);
+        return yield* read;
+      }
+      const { loaderId, url, urlFragment = "" } = after.value;
+      if (numbered.loaderId !== loaderId) {
+        numbered = { loaderId, elements: new Map() };
+      }
+      const { title, lines } = readTree(tree.value.nodes);
+      const numberedLines = lines.map((line) => ({ ...line, element: getNumber(line.node) }));
+      return {
+        address: `${url}${urlFragment}`,
+        title,
+        lines: numberedLines,
+        text: numberedLines.map((line) => writeLine(line, line.element)).join("\n"),
+      };
+    }),
+  );
+
+  const summarize = Effect.map(
+    get(summarySchema, "Runtime.evaluate", { expression: SUMMARY, returnByValue: true }),
+    Option.match({ onNone: () => null, onSome: ({ result }) => result.value }),
+  );
+  /** Waits until the page stops changing, because much of it often comes after it has loaded. */
+  const settle = Effect.gen(function* () {
+    const startedAt = yield* Clock.currentTimeMillis;
+    let changedAt = startedAt;
+    let summary: string | null = null;
+    for (;;) {
+      yield* followNewTab;
+      const next = yield* summarize;
+      const now = yield* Clock.currentTimeMillis;
+      if (next === null || next !== summary) {
+        changedAt = now;
+      }
+      summary = next;
+      const quiet = loading.size === 0 ? QUIET_MS : QUIET_WHILE_LOADING_MS;
+      if (now - changedAt >= quiet || now - startedAt >= SETTLE_LIMIT_MS) {
+        return;
+      }
+      yield* Effect.sleep(CHECK_EVERY);
+    }
+  });
+
+  const show = ({ address, title, text }: OpenPage): BrowserPage => ({
+    address,
+    title,
+    // Half a number would be the number of another element.
+    text: text.length > MAX_TEXT ? text.slice(0, MAX_TEXT).replace(/\n *\d*$/, "") : text,
+    isCutOff: text.length > MAX_TEXT,
+  });
+  const look = Effect.andThen(settle, Effect.map(read, show));
+
+  const describe = ({ address, lines }: OpenPage, element: number) => {
+    const index = lines.findIndex((line) => line.element === element);
+    const line = lines[index];
+    if (!line) {
+      return Effect.fail(gone(element));
+    }
     const target: Target = {
       browser,
       element,
       address,
       host: URL.parse(address)?.host ?? "",
-      role,
-      label: name.slice(0, MAX_LABEL),
-      nearby: name.trim() === "" ? findTextNearby(tree, element) : [],
+      role: line.role,
+      label: line.name.slice(0, MAX_LABEL),
+      nearby: line.name === "" ? findTextNearby(lines, index) : [],
     };
-    return target;
-  });
+    return Effect.succeed({ target, line });
+  };
 
-  const check = Effect.fnUntraced(function* (target: Target) {
-    if (!isDeepStrictEqual(yield* inspect(target.element), target)) {
+  const check = Effect.fnUntraced(function* (page: OpenPage, target: Target) {
+    const now = yield* describe(page, target.element);
+    if (!isDeepStrictEqual(now.target, target)) {
       return yield* Effect.fail(
         new PageChanged(
           `The page changed, and element ${target.element} is not the same any more.`,
         ),
       );
     }
+    return now.line;
   });
 
-  const act = Effect.fnUntraced(function* (
-    tool: "click" | "fill" | "press",
-    { element, role }: Target,
-    input: object,
-  ) {
-    const { error } = yield* use(tool, { ...input, backendNodeId: element });
-    // Other errors are about the page that came after it.
-    if (error === "invalid_node_type" || error === "node_not_found") {
-      return yield* Effect.fail(
-        new ActionImpossible(`This is not possible with element ${element} (${role}).`),
-      );
+  /** Gives a way to run scripts on an element or a text. */
+  const find = Effect.fnUntraced(function* ({ node }: Line, { element }: Target) {
+    const frame = yield* getFrame;
+    const world = Option.isNone(frame)
+      ? Option.none()
+      : yield* get(worldSchema, "Page.createIsolatedWorld", { frameId: frame.value.id });
+    const found = Option.isNone(world)
+      ? Option.none()
+      : yield* get(nodeSchema, "DOM.resolveNode", {
+          backendNodeId: node,
+          executionContextId: world.value.executionContextId,
+        });
+    if (Option.isNone(found)) {
+      return yield* Effect.fail(gone(element));
+    }
+    const { objectId } = found.value.object;
+    return Effect.fnUntraced(function* <A>(
+      schema: Schema.Codec<{ result: { value: A } }, unknown>,
+      functionDeclaration: string,
+      ...args: readonly string[]
+    ) {
+      const answer = yield* get(schema, "Runtime.callFunctionOn", {
+        objectId,
+        functionDeclaration,
+        arguments: args.map((value) => ({ value })),
+        returnByValue: true,
+      });
+      return Option.isSome(answer) ? answer.value.result.value : yield* Effect.fail(gone(element));
+    });
+  });
+
+  const pressKey = Effect.fnUntraced(function* (key: Key | "Backspace") {
+    const code = key === "Backspace" ? 8 : KEY_CODES[key];
+    const event = { key, code: key, windowsVirtualKeyCode: code };
+    const text = key === "Enter" ? { text: "\r" } : {};
+    yield* tell("Input.dispatchKeyEvent", { type: "keyDown", ...event, ...text });
+    yield* tell("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  });
+
+  const click = Effect.fnUntraced(function* (line: Line, target: Target) {
+    const run = yield* find(line, target);
+    const startedAt = yield* Clock.currentTimeMillis;
+    let place = yield* run(placeSchema, FIND_PLACE);
+    while (place === "covered" && (yield* Clock.currentTimeMillis) - startedAt < COVERED_LIMIT_MS) {
+      yield* Effect.sleep(CHECK_EVERY);
+      place = yield* run(placeSchema, FIND_PLACE);
+    }
+    if (place === "covered" || place === "none") {
+      yield* run(clickedSchema, CLICK);
+      return;
+    }
+    const mouse = { ...place, button: "left", clickCount: 1 };
+    yield* tell("Input.dispatchMouseEvent", { ...place, type: "mouseMoved" });
+    yield* tell("Input.dispatchMouseEvent", { ...mouse, type: "mousePressed" });
+    yield* tell("Input.dispatchMouseEvent", { ...mouse, type: "mouseReleased" });
+  });
+
+  const fill = Effect.fnUntraced(function* (line: Line, target: Target, value: string) {
+    const run = yield* find(line, target);
+    const outcome = yield* run(fillSchema, FILL, value);
+    if (outcome === "impossible") {
+      return yield* Effect.fail(impossible(target));
+    }
+    if (outcome === "type") {
+      yield* value === "" ? pressKey("Backspace") : tell("Input.insertText", { text: value });
     }
   });
 
+  const showAfter = Effect.fnUntraced(function* (before: OpenPage) {
+    yield* settle;
+    const page = yield* read;
+    const used: UsedPage = {
+      ...show(page),
+      hasChanged: page.text !== before.text || page.address !== before.address,
+    };
+    return used;
+  });
+
   return {
-    /** One call at a time. A browser that does not answer is of no use to the calls that wait. */
+    /** One call at a time. */
     inTurn: <A, E>(work: Effect.Effect<A, E>) =>
       work.pipe(
-        Effect.timeoutOrElse({
-          duration: TIME_LIMIT,
-          orElse: () => Effect.andThen(Queue.fail(answers, stopped()), Effect.fail(stopped())),
-        }),
+        Effect.timeoutOrElse({ duration: TIME_LIMIT, orElse: () => end }),
         Semaphore.withPermit(turn),
       ),
     open: Effect.fnUntraced(function* (address: string) {
-      const { text, error } = yield* use("goto", { url: address, timeout: OPEN_LIMIT_MS });
-      // Such as "not found", of which the website has a page.
-      if (error !== null && error !== "http_error") {
-        return yield* Effect.fail(new PageUnreadable(explain(text)));
+      const navigation = yield* Effect.timeoutOption(
+        get(navigationSchema, "Page.navigate", { url: address }),
+        OPEN_LIMIT,
+      );
+      if (Option.isNone(navigation)) {
+        yield* tell("Page.stopLoading");
+        return yield* Effect.fail(new PageUnreadable("The website took too long to answer."));
+      }
+      const errorText = Option.getOrUndefined(navigation.value)?.errorText;
+      if (errorText) {
+        return yield* Effect.fail(new PageUnreadable(explain(errorText)));
       }
       const page = yield* look;
       return page.text
@@ -283,21 +429,39 @@ const startBrowser = Effect.fnUntraced(function* (start: StartVm) {
         : yield* Effect.fail(new PageUnreadable("The page opened, but shows no text."));
     }),
     look,
-    inspect,
+    inspect: (element: number) =>
+      Effect.flatMap(read, (page) => Effect.map(describe(page, element), ({ target }) => target)),
     click: Effect.fnUntraced(function* (target: Target) {
-      yield* check(target);
-      yield* act("click", target, {});
-      return yield* look;
+      const page = yield* read;
+      yield* click(yield* check(page, target), target);
+      return yield* showAfter(page);
     }),
     fill: Effect.fnUntraced(function* (fields: readonly Field[]) {
-      yield* Effect.forEach(fields, ({ target }) => check(target));
-      yield* Effect.forEach(fields, ({ target, value }) => act("fill", target, { value }));
+      const page = yield* read;
+      const found = yield* Effect.forEach(fields, ({ target, value }) =>
+        Effect.map(check(page, target), (line) => ({ line, target, value })),
+      );
+      const wrong = found.find(
+        ({ line: { options }, value }) => options.length > 0 && !options.includes(toWords(value)),
+      );
+      if (wrong) {
+        return yield* Effect.fail(
+          new ActionImpossible(
+            `Nothing was filled in: element ${wrong.target.element} has no option "${wrong.value}".`,
+          ),
+        );
+      }
+      yield* Effect.forEach(found, ({ line, target, value }) => fill(line, target, value));
       return yield* look;
     }),
     press: Effect.fnUntraced(function* (target: Target, key: Key) {
-      yield* check(target);
-      yield* act("press", target, { key });
-      return yield* look;
+      const page = yield* read;
+      const run = yield* find(yield* check(page, target), target);
+      if (!(yield* run(focusSchema, FOCUS))) {
+        return yield* Effect.fail(impossible(target));
+      }
+      yield* pressKey(key);
+      return yield* showAfter(page);
     }),
   };
 });
@@ -318,7 +482,7 @@ export class Browsers extends Context.Service<
     readonly click: (
       key: string,
       target: Target,
-    ) => Effect.Effect<BrowserPage, Failure | ActionImpossible>;
+    ) => Effect.Effect<UsedPage, Failure | ActionImpossible>;
     /** Fills nothing when one of the elements changed. */
     readonly fill: (
       key: string,
@@ -328,15 +492,13 @@ export class Browsers extends Context.Service<
       key: string,
       target: Target,
       name: Key,
-    ) => Effect.Effect<BrowserPage, Failure | ActionImpossible>;
+    ) => Effect.Effect<UsedPage, Failure | ActionImpossible>;
     /** For work that is done, so that other work need not wait until this browser was idle. */
     readonly close: (key: string) => Effect.Effect<void>;
   }
 >()("@clanki/vm/Browsers") {
   static readonly layer = (settings: VmSettings) =>
-    Browsers.layerOf((name) =>
-      startMicrosandbox(settings, { name, image: IMAGE, memoryMib: MEMORY_MIB }),
-    );
+    Browsers.layerOf((name) => startVm(settings, name));
 
   /** @internal Exported for its tests. */
   static readonly layerOf = (start: (name: string) => StartVm) =>

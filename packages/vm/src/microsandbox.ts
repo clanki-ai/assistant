@@ -20,8 +20,7 @@ const RUNTIME_CHECKSUMS: Partial<Record<string, string>> = {
   "linux-x64": "7a7b6914f58bc0806585b128ce99b26088b2572a42be87531ef4424281b42572",
 };
 
-/** A second VM with the same name replaces the first. */
-export type Machine = { name: string; image: string; memoryMib: number };
+type Machine = { name: string; image: string; memoryMib: number };
 
 const CPUS = 2;
 const STOP_LIMIT_MS = 3_000;

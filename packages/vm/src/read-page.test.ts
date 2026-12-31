@@ -73,7 +73,9 @@ const read = ({ layer }: Pick<ReturnType<typeof fakeBrowser>, "layer">) =>
         Effect.catchTag("PageUnreadable", ({ message }) => Effect.succeed(`Failed: ${message}`)),
       ),
     );
-    yield* TestClock.adjust("40 seconds");
+    while (!reading.pollUnsafe()) {
+      yield* TestClock.adjust("500 millis");
+    }
     return yield* Fiber.join(reading);
   }).pipe(Effect.provide(layer));
 

@@ -36,7 +36,7 @@ const targetSchema = Schema.Struct({
 });
 export type Target = typeof targetSchema.Type;
 
-/** Lightpanda types any other name as text, so only these may reach it. */
+/** None of these types text, which only `fill` may do. */
 export const keySchema = Schema.Literals([
   "Enter",
   "Tab",
