@@ -19,7 +19,7 @@ export type Page = typeof pageSchema.Type;
 
 const NO_PAGE: Page = { address: "", title: "", text: "", isCutOff: false, links: [] };
 
-const MAX_TEXT = 24_000;
+export const MAX_TEXT = 24_000;
 const MAX_LINKS = 60;
 const MAX_LINK_ADDRESS = 500;
 
@@ -30,7 +30,7 @@ const STOP_WAITING_AFTER_MS = 20_000;
 const TIME_LIMIT = "45 seconds";
 
 /** What the page sends is from a stranger, and must not fill the memory of the server. */
-const MAX_MESSAGE_BYTES = 10_000_000;
+export const MAX_MESSAGE_BYTES = 10_000_000;
 
 /** Its input and output are those of the browser for DevTools, so nothing listens on a port. */
 const BROWSER =
