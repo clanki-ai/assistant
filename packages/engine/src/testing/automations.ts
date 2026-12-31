@@ -16,6 +16,7 @@ export const automationsWith = (options: Partial<AutomationsOptions<never>> = {}
     generate: notPartOfThis,
     sendNotification: notPartOfThis,
     startTask: notPartOfThis,
+    useWebsite: notPartOfThis,
     onError: vi.fn<ReportError>(),
     ...options,
   });

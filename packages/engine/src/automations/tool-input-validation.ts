@@ -64,6 +64,8 @@ const findOutputTypes = Effect.fnUntraced(function* (
       return only("integer");
     case "start_task":
       return only("string");
+    case "use_website":
+      return only(field === "isFound" ? "boolean" : "string");
     case "webhook":
       return field === "status" ? only("integer") : "unknown";
     default:

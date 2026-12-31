@@ -5,7 +5,42 @@ import { InvalidAutomation } from "./errors.ts";
 import { findTemplateProblem } from "./filters.ts";
 import { extractTemplatePaths } from "./templates.ts";
 import { validateAutomationReferences } from "./reference-validation.ts";
-import type { AutomationDefinition } from "@clanki/contracts/automations/types";
+import type { AutomationDefinition, UseWebsiteStep } from "@clanki/contracts/automations/types";
+import { readPageSchema } from "@clanki/contracts/chats/read-page";
+import { readRowColumn } from "@clanki/contracts/integrations/browser";
+import { parseOrNull } from "@clanki/contracts/parse";
+
+const isAllowed = (text: string) => readRowColumn(text) !== null || !text.includes("{{");
+
+/**
+ * The owner approves which data can reach the website. So it is fixed text or a column of the row, and
+ * never the result of a step, in which an AI can have put what it read elsewhere.
+ */
+const validateWebsiteStep = Effect.fnUntraced(function* ({
+  key,
+  address,
+  goal,
+  values,
+}: UseWebsiteStep) {
+  const refuse = (problem: string) =>
+    Effect.fail(new InvalidAutomation(`Step "${key}" cannot use a website: ${problem}`));
+  const example =
+    "exactly one column of the row that starts the automation or of its forEach, such as {{trigger.row.link}} or {{each.row.link}}, with nothing before or after it";
+
+  if (!isAllowed(address)) {
+    return yield* refuse(`address must be a whole address as fixed text, or ${example}`);
+  }
+  if (readRowColumn(address) === null && !parseOrNull(readPageSchema, { address })) {
+    return yield* refuse("address must be a whole address, such as https://example.com/track");
+  }
+  if (goal.includes("{{")) {
+    return yield* refuse("goal cannot have templates. Put what it has to type in values");
+  }
+  const wrong = Object.entries(values).find(([, value]) => !isAllowed(value));
+  if (wrong) {
+    return yield* refuse(`values.${wrong[0]} must be fixed text, or ${example}`);
+  }
+});
 
 export const validateAutomationDefinition = Effect.fnUntraced(function* (
   definition: AutomationDefinition,
@@ -37,6 +72,10 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
       return yield* Effect.fail(
         new InvalidAutomation(`"${when.path}" ${problem}, in the condition on step "${step.key}"`),
       );
+    }
+
+    if (step.type === "use_website") {
+      yield* validateWebsiteStep(step);
     }
 
     if (step.type === "start_task") {

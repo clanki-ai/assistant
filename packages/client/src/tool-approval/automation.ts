@@ -9,10 +9,11 @@ import type {
   FilterClause,
   FilterDSL,
   StepCondition,
+  UseWebsiteStep,
 } from "@clanki/contracts/automations/types";
 import { getPageHost, READ_PAGE_TOOL } from "@clanki/contracts/chats/read-page";
 import { isDay, parseMoment, parseRelativeDay } from "@clanki/contracts/dates";
-import { BROWSER_SERVICE, readRowAddress } from "@clanki/contracts/integrations/browser";
+import { BROWSER_SERVICE, readRowColumn } from "@clanki/contracts/integrations/browser";
 import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 import type { RowValues } from "@clanki/contracts/ontology/types";
@@ -245,7 +246,7 @@ function isYesOrNo(path: string, scope: Scope): boolean {
     return false;
   }
   if (step.type !== "run_agent") {
-    return ["created", "updated", "skipped"].includes(field);
+    return ["created", "updated", "skipped", "isFound"].includes(field);
   }
   const property = readFields(step.outputSchema)[field];
   return isObject(property) && "type" in property && property.type === "boolean";
@@ -522,6 +523,8 @@ function describeStep(
         ],
       };
     }
+    case "use_website":
+      return describeWebsiteStep(step, scope);
     case "call_tool": {
       if (step.serverId === ICLOUD_SERVICE.id) {
         return describeCalendarStep(step, scope);
@@ -594,7 +597,7 @@ function describePageStep(
   scope: Scope,
 ): Pick<ApprovalStep, "title" | "blocks"> {
   const { address } = input;
-  const rowPath = typeof address === "string" ? readRowAddress(address) : null;
+  const rowPath = typeof address === "string" ? readRowColumn(address) : null;
   if (rowPath !== null) {
     return {
       title: ["Open the web page in ", ...describePath(rowPath, scope)],
@@ -620,6 +623,37 @@ function describePageStep(
         isWhole: true,
       })),
       { type: "warning", text: ["Clanki opens this page each time without asking you."] },
+    ],
+  };
+}
+
+function describeWebsiteStep(
+  { address, goal, values }: UseWebsiteStep,
+  scope: Scope,
+): Pick<ApprovalStep, "title" | "blocks"> {
+  const rowPath = readRowColumn(address);
+  const typed = describeValues(values, scope);
+  return {
+    title: [
+      "Look something up ",
+      ...(typed.length === 0 ? [] : ["with ", ...listNames(Object.keys(values)), " "]),
+      "on ",
+      ...(rowPath === null
+        ? [{ code: getPageHost(address) }]
+        : ["the website in ", ...describePath(rowPath, scope)]),
+    ],
+    blocks: [
+      ...(rowPath === null
+        ? [{ type: "long" as const, title: null, text: address, isCode: true, isWhole: true }]
+        : []),
+      { type: "long", title: "What to look up", text: goal, isCode: false, isWhole: true },
+      typed.length === 0
+        ? { type: "text", text: ["Types nothing there"] }
+        : { type: "values", title: "The only things it may type there", values: typed },
+      {
+        type: "warning",
+        text: ["An AI clicks around there each time without asking you. It sees no other data."],
+      },
     ],
   };
 }
@@ -711,7 +745,7 @@ export function describeDefinition(
         number: index + 1,
         title,
         blocks: [...(step.when ? [describeCondition(step.when, scope)] : []), ...blocks],
-        isOutside: step.type === "webhook" || step.type === "call_tool",
+        isOutside: ["webhook", "call_tool", "use_website"].includes(step.type),
       };
     }),
   ];

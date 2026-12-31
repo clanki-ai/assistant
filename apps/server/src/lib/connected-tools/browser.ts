@@ -1,6 +1,6 @@
 import { READ_PAGE_TOOL, readPageSchema } from "@clanki/contracts/chats/read-page";
 import { AppError } from "@clanki/contracts/errors";
-import { BROWSER_SERVICE, readRowAddress } from "@clanki/contracts/integrations/browser";
+import { BROWSER_SERVICE, readRowColumn } from "@clanki/contracts/integrations/browser";
 import { parseOrNull } from "@clanki/contracts/parse";
 import { toToolInput } from "@clanki/contracts/tool-input";
 import { pageSchema, readPage } from "@clanki/vm/read-page";
@@ -25,7 +25,7 @@ class NoWebAddress extends AppError {
  */
 function checkInput({ address }: Record<string, unknown>): string | null {
   if (typeof address === "string" && address.includes("{{")) {
-    return readRowAddress(address) === null
+    return readRowColumn(address) === null
       ? "input.address must be one of two things: the whole address as fixed text, or exactly one column of the row that starts the automation or of its forEach, such as {{trigger.row.link}} or {{each.row.link}}, with nothing before or after it"
       : null;
   }

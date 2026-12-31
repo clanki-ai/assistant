@@ -36,6 +36,7 @@ const makeAutomations = Effect.fnUntraced(function* <R>({
   generate,
   sendNotification,
   startTask,
+  useWebsite,
   onError,
 }: AutomationsOptions<R>) {
   const context = yield* Effect.context<R>();
@@ -43,6 +44,7 @@ const makeAutomations = Effect.fnUntraced(function* <R>({
     generate: (options) => Effect.provideContext(generate(options), context),
     sendNotification: (notification) =>
       Effect.provideContext(sendNotification(notification), context),
+    useWebsite: (lookup) => Effect.provideContext(useWebsite(lookup), context),
     startTask: (task) => Effect.provideContext(startTask(task), context),
   };
   // Not in `start`, which comes after the mail: a row that is written before this never gets its run.

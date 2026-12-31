@@ -2,14 +2,21 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import type { AutomationStep, CallToolStep, RunContext } from "@clanki/contracts/automations/types";
+import type {
+  AutomationStep,
+  CallToolStep,
+  RunContext,
+  UseWebsiteStep,
+} from "@clanki/contracts/automations/types";
+import { readPageSchema } from "@clanki/contracts/chats/read-page";
+import { parseOrNull } from "@clanki/contracts/parse";
 import { formatMoment, getTimeZone } from "@clanki/contracts/dates";
 import { AiPermanentError, type AppError, isAppError } from "@clanki/contracts/errors";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { insertRows, readStoredRows, updateRow, upsertMatchingRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
-import { type JobPostponed, NonRetryableJobError } from "../jobs/index.ts";
+import { JobPostponed, NonRetryableJobError } from "../jobs/index.ts";
 import { evaluateStepCondition } from "./conditions.ts";
 import { ConnectedTools } from "./connected-tools.ts";
 import { buildAgentContextPrompt } from "./context.ts";
@@ -51,7 +58,29 @@ type StartTask<R> = (task: {
   modelChoice: ModelChoice;
 }) => Effect.Effect<string, AppError | JobPostponed, R>;
 
+type WebsiteLookup = {
+  /** Null while nothing is wrong. */
+  problem: string | null;
+  isFound: boolean;
+  /** The page where it ended. */
+  address: string;
+  title: string;
+  text: string;
+};
+
+/** Must fail with `JobPostponed` when it has to wait, and `NonRetryableJobError` when that is no use. */
+export type UseWebsite<R> = (lookup: {
+  /** Of this step of this run. */
+  id: string;
+  modelChoice: ModelChoice;
+  address: string;
+  goal: string;
+  /** All that may be typed, by name. */
+  values: Record<string, string>;
+}) => Effect.Effect<WebsiteLookup, AppError | JobPostponed | NonRetryableJobError, R>;
+
 export type StepServices<R = never> = {
+  useWebsite: UseWebsite<R>;
   generate: GenerateStructured<R>;
   sendNotification: SendNotification<R>;
   startTask: StartTask<R>;
@@ -115,6 +144,36 @@ const runAgent = Effect.fnUntraced(function* (
   );
   const problem = readJsonSchema(schema).findProblem(answer, "output");
   return problem === null ? answer : yield* Effect.fail(new StepFailed(problem));
+});
+
+const runUseWebsite = Effect.fnUntraced(function* (
+  step: UseWebsiteStep,
+  context: RunContext,
+  { useWebsite, modelChoice, stepId }: StepOptions,
+) {
+  const address = resolveTemplateString(context, step.address).trim();
+  if (!parseOrNull(readPageSchema, { address })) {
+    return yield* Effect.fail(new NonRetryableJobError("There is no web address to open"));
+  }
+  const values = Object.fromEntries(
+    Object.entries(step.values)
+      .map(([name, value]) => [name, resolveTemplateString(context, value).trim()] as const)
+      .filter(([, value]) => value !== ""),
+  );
+  return yield* useWebsite({ id: stepId, modelChoice, address, goal: step.goal, values }).pipe(
+    Effect.interruptible,
+    Effect.catchCause((cause) => {
+      if (Cause.hasInterrupts(cause)) {
+        return Effect.interrupt;
+      }
+      const error = Cause.squash(cause);
+      return Effect.fail(
+        error instanceof JobPostponed || error instanceof NonRetryableJobError
+          ? error
+          : toAnswerError(error),
+      );
+    }),
+  );
 });
 
 const runInsertRow = Effect.fnUntraced(function* (
@@ -326,5 +385,7 @@ export const executeAutomationStep = Effect.fn("executeAutomationStep")(function
       return yield* runSendNotification(step, context, options);
     case "call_tool":
       return yield* runCallTool(step, context, options);
+    case "use_website":
+      return yield* runUseWebsite(step, context, options);
   }
 }, Effect.uninterruptible);

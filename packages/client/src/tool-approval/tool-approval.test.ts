@@ -815,6 +815,30 @@ it("tells from which column an automation takes the address of a page", () => {
   ]);
 });
 
+it("shows all that an automation can give to a website that it uses", () => {
+  const step = {
+    key: "look",
+    type: "use_website",
+    address: "{{each.row.tracking_link}}",
+    goal: "The status of the parcel",
+    values: { code: "{{each.row.tracking_code}}", country: "NL" },
+  };
+  const shown = view("create_automation", {
+    name: "Track",
+    definition: { ...eachOpenParcel, steps: [step] },
+  });
+
+  expect(shown.warnings.map((warning) => write(warning))).toStrictEqual([
+    "Look something up with [Code], [Country] on the website in [Tracking link] of the [table Parcel]",
+  ]);
+  expect(print(shown).slice(-4)).toStrictEqual([
+    "The status of the parcel",
+    "Code: [Tracking code] of the [table Parcel]",
+    "Country: NL",
+    "! An AI clicks around there each time without asking you. It sees no other data.",
+  ]);
+});
+
 it("shows the whole address of a page that the AI wants to open", () => {
   const address = `https://post.example/track?note=${"a".repeat(1000)}`;
   const { title, blocks } = view("read_page", { address });
