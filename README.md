@@ -33,7 +33,7 @@ Open Settings in Clanki to:
 - **Connect Gmail and other services**, such as Notion or Todoist, under Connections. Gmail needs
   an [app password](https://myaccount.google.com/apppasswords) from Google.
 - **Connect your phone or another computer**, under Account on the computer that runs Clanki. That
-  computer has to stay on, with Clanki open. There are two ways:
+  computer has to stay on. There are two ways:
   - **Connect** works with the Clanki app, on up to 6 devices. You sign in with Apple or Google.
   - **[Tailscale](https://tailscale.com/download)** also works in a browser. You install it on both
     devices.
@@ -58,8 +58,12 @@ If you know HTML, you can also [write an app yourself](docs/apps.md).
 
 ## Your data
 
-- Your data stays on your computer, in the folder `.clanki` in your home folder. To back it up, quit
-  Clanki and copy that folder. Keep the copy private: it also gives access to your connected accounts.
+- Your data stays on your computer, in the folder `.clanki` in your home folder. Keep a copy of it
+  private: it also gives access to your connected accounts.
+- To back it up, choose "Stop Clanki" in the menu bar of your Mac and copy that folder. Then open Clanki
+  again.
+- To remove Clanki from your Mac, run `~/.local/bin/clanki uninstall` in the app Terminal, and delete the
+  app. Your data stays until you delete the folder.
 - The account for Connect keeps your email address and which computer is connected. Connect cannot read
   what it carries, and you can delete the account at [account.clanki.ai](https://account.clanki.ai).
 - When you connect a service on your phone, its sign-in returns to an address at account.clanki.ai. Your

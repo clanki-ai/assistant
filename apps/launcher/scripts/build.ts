@@ -27,6 +27,12 @@ await Promise.all([
   buildServer(join(folder, "server")),
   bundle(launcher, { launcher: "src/launcher.ts", cli: "src/cli.ts" }, join(folder, "launcher")),
 ]);
+if (process.platform === "darwin") {
+  // Its name is the one that macOS shows in its settings for the menu bar.
+  const program = join(folder, "launcher/Clanki");
+  const target = `${process.arch}-apple-macos14.0`;
+  await run("swiftc", ["-O", "-target", target, "-o", program, "src/menu-bar.swift"], launcher);
+}
 // The one that runs this, which pnpm downloaded in the version that we test.
 cpSync(process.execPath, join(folder, "node"));
 cpSync(join(dirname(process.execPath), "../LICENSE"), join(folder, "LICENSE.node"));

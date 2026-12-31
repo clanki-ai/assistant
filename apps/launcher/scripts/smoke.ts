@@ -51,6 +51,12 @@ const getStatus = (path: string) =>
 const findServer = () =>
   spawnSync("pgrep", ["-f", `${program}/.*/host.mjs`], { encoding: "utf8" }).stdout.trim();
 
+/** Which versions have an icon in the menu bar. */
+const findIcons = () =>
+  spawnSync("pgrep", ["-fl", `${program}/.*/launcher/Clanki`], { encoding: "utf8" })
+    .stdout.split("\n")
+    .flatMap((line) => /versions\/([^/]+)\//.exec(line)?.[1] ?? []);
+
 execFileSync("sh", [join(output, "install.sh")], {
   env: { ...process.env, CLANKI_HOME: home, CLANKI_DOWNLOAD_URL: `file://${output}` },
   stdio: "inherit",
@@ -212,6 +218,13 @@ const getNode = (version: string) => statSync(join(program, "versions", version,
 assert.equal(getNode("99.0.2"), getNode(builtVersion), "the update has a Node of its own");
 const newLauncher = `${program}/versions/99.0.2/launcher/launcher.mjs`;
 assert.equal(spawnSync("pgrep", ["-f", newLauncher]).status, 0, "the old launcher goes on");
+if (process.platform === "darwin") {
+  assert.deepEqual(
+    findIcons(),
+    ["99.0.2"],
+    "the menu bar does not have one icon, of the new version",
+  );
+}
 // From the link to the version in use.
 await kill();
 assert.match(await askUpdate(), /"current":"99.0.2"/);
@@ -222,6 +235,7 @@ assert.deepEqual(
 
 assert.equal(clanki("uninstall").status, 0);
 assert.equal(await getStatus("/connect"), null, "the server still runs");
+assert.deepEqual(findIcons(), [], "the icon is still in the menu bar");
 assert.ok(!existsSync(program));
 assert.ok(existsSync(join(home, "data/clanki.db")), "the data is gone");
 console.info("Everything works.");

@@ -15,6 +15,8 @@ const agentFile = join(homedir(), "Library/LaunchAgents", `${LABEL}.plist`);
 
 const { uid, username } = userInfo();
 const domain = `gui/${uid}`;
+/** The service as `launchctl` calls it. */
+export const agent = `${domain}/${LABEL}`;
 
 type Service = {
   /** Also starts it again when it runs already. */
@@ -80,11 +82,11 @@ const systemd: Service = {
   },
 };
 
-const hasAgent = () => run("launchctl", ["print", `${domain}/${LABEL}`]).isDone;
+const hasAgent = () => run("launchctl", ["print", agent]).isDone;
 
 /** `launchctl` does not wait until the server has stopped. */
 async function stopAgent() {
-  run("launchctl", ["bootout", `${domain}/${LABEL}`]);
+  run("launchctl", ["bootout", agent]);
   while (hasAgent()) {
     await sleep(200);
   }
