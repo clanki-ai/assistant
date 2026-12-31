@@ -68,10 +68,14 @@ const setApproval = (id: string, name: string, approval: string) =>
 
 const modelChoice = { provider: "claude", model: null };
 const listToolNames = async (userId = USER) =>
-  (await runEffect(createAgentTools(userId, modelChoice, { notes: null }))).map(({ name }) => name);
+  (await runEffect(createAgentTools({ id: "chat", userId }, modelChoice, { notes: null }))).map(
+    ({ name }) => name,
+  );
 
 const callTool = async (name: string, input: unknown = {}) => {
-  const tools = await runEffect(createAgentTools(USER, modelChoice, { notes: null }));
+  const tools = await runEffect(
+    createAgentTools({ id: "chat", userId: USER }, modelChoice, { notes: null }),
+  );
   const tool = tools.find((candidate) => candidate.name === name);
   return Effect.runPromise(
     tool?.execute(input, new AbortController().signal, "call-1") ??

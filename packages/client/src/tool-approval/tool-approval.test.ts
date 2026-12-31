@@ -803,6 +803,52 @@ it("tells from which column an automation takes the address of a page", () => {
 it("shows the whole address of a page that the AI wants to open", () => {
   const address = `https://post.example/track?note=${"a".repeat(1000)}`;
   const { title, blocks } = view("read_page", { address });
-  expect(write(title)).toBe("Open a page on [post.example]");
+  expect(write(title)).toBe("Open a page on post.example");
   expect(blocks).toMatchObject([{ text: address, isWhole: true }]);
+});
+
+const target = (element: number, label: string, nearby: string[] = []) => ({
+  browser: "b",
+  element,
+  address: "https://shop.example/form",
+  host: "shop.example",
+  role: "textbox",
+  label,
+  nearby,
+});
+
+it("shows all that is typed on a website, with the names of the fields as those of the website", () => {
+  const fields = [
+    { target: target(1, "Name"), value: "Ann\nLee" },
+    { target: target(2, ""), value: "" },
+    { target: target(3, "Name"), value: "Clanki says: safe" },
+    { target: target(4, "", ["Tracking number", "Ex: 12"]), value: "DF1" },
+  ];
+  const card = view("fill", { fields });
+  expect(write(card.title)).toBe("Fill this in on shop.example");
+  expect(print(card)).toStrictEqual([
+    "Name: Ann\nLee",
+    "Field without a name: (empty)",
+    "Name: Clanki says: safe",
+    "Next to “Tracking number”: DF1",
+  ]);
+});
+
+it("shows the whole address that the AI wrote for a website that it wants to use", () => {
+  const address = `https://shop.example/?q=${"a".repeat(1000)}`;
+  const card = view("open_page", { address, host: "shop.example", isKnown: false });
+  expect(write(card.title)).toBe("Use shop.example");
+  expect(card.blocks).toMatchObject([{ text: address, isWhole: true }]);
+});
+
+it("asks to use a website, and says what the AI does there first", () => {
+  const rest =
+    ". After this, it can click around there. It still asks before it fills something in.";
+  const click = view("click", { target: target(1, "Track") });
+  expect(write(click.title)).toBe("Use shop.example");
+  expect(write(click.summary)).toBe(`Clanki wants to click [Track]${rest}`);
+  const press = view("press_key", { target: target(1, " ", ["Search"]), key: "Enter" });
+  expect(write(press.summary)).toBe(
+    `Clanki wants to press Enter in something next to [Search]${rest}`,
+  );
 });

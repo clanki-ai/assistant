@@ -33,7 +33,7 @@ it("describes no tool of Clanki itself in more text than reaches the AI", async 
   ]);
   const modelChoice = { provider: "claude", model: null };
   const tools = [
-    ...(await runEffect(createAgentTools(userId, modelChoice, { notes: null }))),
+    ...(await runEffect(createAgentTools({ id: "chat", userId }, modelChoice, { notes: null }))),
     ...createTaskTools({
       start: notUsed,
       list: notUsed,

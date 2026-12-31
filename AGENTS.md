@@ -141,6 +141,10 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   changed, and `lib/known-addresses.ts` decides which it did not: never count text there that the AI can
   shape, such as a note, a brief or the result of a query. It never connects an MCP server, and never
   passes the address of one.
+- What the AI types on a website can carry the owner's data away too. So `fill` always asks, and `click` and
+  `press_key` ask once for each website in a chat (`lib/approved-websites.ts`), because a page can show a
+  keyboard. An approved website never covers a new address that the AI writes there, and what a page in that
+  browser says never makes an address known: it can repeat what was typed.
 - Never put a page at `MCP_RETURN_URL` that passes the sign-in of an MCP server on: a stranger could then
   send someone the sign-in of their own Clanki, and get the access.
 - The AI only reads rows. Integrations write them, and the automations that the owner approved.

@@ -55,7 +55,11 @@ const passed = { passes: true, reason: "It only shows data." };
 
 async function call(name: string, input: unknown, turnEnd = new AbortController().signal) {
   const tools = await runEffect(
-    createAgentTools("owner", { provider: "claude", model: "big" }, { notes: null }),
+    createAgentTools(
+      { id: "chat", userId: "owner" },
+      { provider: "claude", model: "big" },
+      { notes: null },
+    ),
   );
   const tool = tools.find((other) => other.name === name);
   return Effect.runPromise(

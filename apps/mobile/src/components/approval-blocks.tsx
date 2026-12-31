@@ -121,9 +121,21 @@ export function InlinePieces({ text, keepLines = false }: { text: Inline; keepLi
   );
 }
 
-type InlineTextProps = { text: Inline; prefix?: string; isMuted?: boolean; isTitle?: boolean };
+type InlineTextProps = {
+  text: Inline;
+  prefix?: string;
+  isMuted?: boolean;
+  isTitle?: boolean;
+  keepLines?: boolean;
+};
 
-export function InlineText({ text, prefix, isMuted = false, isTitle = false }: InlineTextProps) {
+export function InlineText({
+  text,
+  prefix,
+  isMuted = false,
+  isTitle = false,
+  keepLines = false,
+}: InlineTextProps) {
   const colors = useColors();
   return splitInline(text).map((part, partIndex) => (
     <Text
@@ -138,7 +150,7 @@ export function InlineText({ text, prefix, isMuted = false, isTitle = false }: I
       }}
     >
       {partIndex === 0 ? prefix : null}
-      <InlinePieces text={part} />
+      <InlinePieces text={part} keepLines={keepLines} />
     </Text>
   ));
 }
@@ -326,7 +338,7 @@ function Value({ name, value, change }: ApprovalValue) {
         />
       </View>
       <View style={{ flex: 3 }}>
-        <InlineText text={value} />
+        <InlineText text={value} keepLines />
       </View>
     </View>
   );
@@ -368,8 +380,9 @@ function Block({ block }: { block: ApprovalBlock }) {
         <View style={{ gap: 4 }}>
           {block.title ? <InlineText text={[block.title]} isMuted /> : null}
           <Quote>
-            {block.values.map((value) => (
-              <Value key={`${value.change} ${value.name}`} {...value} />
+            {block.values.map((value, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- the values never move
+              <Value key={index} {...value} />
             ))}
           </Quote>
         </View>

@@ -6,6 +6,16 @@ import {
   createAutomationToolSchema,
   updateAutomationToolSchema,
 } from "@clanki/contracts/automations/types";
+import {
+  CLICK_TOOL,
+  clickPlanSchema,
+  FILL_TOOL,
+  fillPlanSchema,
+  OPEN_PAGE_TOOL,
+  openPagePlanSchema,
+  PRESS_KEY_TOOL,
+  pressKeyPlanSchema,
+} from "@clanki/contracts/chats/browse";
 import { READ_PAGE_TOOL, readPageSchema } from "@clanki/contracts/chats/read-page";
 import {
   addEventPlanSchema,
@@ -79,9 +89,25 @@ function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails |
       const plan = parseOrNull(deleteEventPlanSchema, input);
       return plan && { kind: "delete_event", plan };
     }
+    case OPEN_PAGE_TOOL: {
+      const plan = parseOrNull(openPagePlanSchema, input);
+      return plan && { kind: "open_page", plan };
+    }
     case READ_PAGE_TOOL: {
       const parsed = parseOrNull(readPageSchema, input);
       return parsed && { kind: "read_page", ...parsed };
+    }
+    case CLICK_TOOL: {
+      const plan = parseOrNull(clickPlanSchema, input);
+      return plan && { kind: "click", plan };
+    }
+    case FILL_TOOL: {
+      const plan = parseOrNull(fillPlanSchema, input);
+      return plan && { kind: "fill", plan };
+    }
+    case PRESS_KEY_TOOL: {
+      const plan = parseOrNull(pressKeyPlanSchema, input);
+      return plan && { kind: "press_key", plan };
     }
     default:
       return null;

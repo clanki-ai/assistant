@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
+import type { Key, Target } from "@clanki/contracts/chats/browse";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -18,6 +19,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import {
   ActionImpossible,
+  NoBrowserFree,
   PageChanged,
   PageUnreadable,
   VmFailed,
@@ -40,42 +42,15 @@ export type BrowserPage = {
   isCutOff: boolean;
 };
 
-/**
- * What an element was when it was inspected. Every action needs one, and fails when the page or the
- * element is different by then.
- */
-export const targetSchema = Schema.Struct({
-  /** A new browser starts counting its elements again. */
-  browser: Schema.String,
-  element: Schema.Number,
-  address: Schema.String,
-  /** The website of the page. */
-  host: Schema.String,
-  role: Schema.String,
-  /** As the page names it, so from a stranger. Empty without a name. */
-  label: Schema.String,
-});
-export type Target = typeof targetSchema.Type;
-
-/** Lightpanda types any other name as text, so only these may reach it. */
-export const keySchema = Schema.Literals([
-  "Enter",
-  "Tab",
-  "Escape",
-  "ArrowUp",
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-]);
-export type Key = typeof keySchema.Type;
-
 export type Field = { target: Target; value: string };
 
 /** The page that was open is gone after `VmFailed`, and the next `open` starts a new browser. */
-type Failure = PageChanged | PageUnreadable | VmFailed | VmUnsupported;
+type Failure = NoBrowserFree | PageChanged | PageUnreadable | VmFailed | VmUnsupported;
 
 const MAX_BROWSERS = 4;
 const MEMORY_MIB = 256;
+/** Somebody can be waiting for the answer. */
+const PLACE_LIMIT = "1 minute";
 
 /** The release 1.0.11 of 2026-12-25. */
 const IMAGE =
@@ -122,6 +97,20 @@ const noPage = () => new PageChanged("No page is open any more. Open the address
 
 /** The first line is the page itself: `1 RootWebArea 'Title'`. */
 const ROOT = /^\d+ RootWebArea(?: '(.*)')?\n?/;
+
+/** What a line of the page names, without the value of a field. */
+const NAME = /^ *\d+(?: \[[^\]]*\])?(?: [\w-]+)? '(.*?)'(?= value=| options=| \[|$)/;
+
+const isText = (text: string | undefined) => text !== undefined && text.trim() !== "";
+
+function findTextNearby(tree: string, element: number): string[] {
+  const lines = tree.replace(ROOT, "").split("\n");
+  const index = lines.findIndex((line) => Number.parseInt(line, 10) === element);
+  const names = lines.map((line) => NAME.exec(line)?.[1]);
+  return [names.slice(0, index).findLast(isText), names.slice(index + 1).find(isText)].flatMap(
+    (text) => (text === undefined ? [] : [text.slice(0, MAX_LABEL)]),
+  );
+}
 
 function explain(message: string): string {
   return message.includes("CouldntResolveHost")
@@ -243,6 +232,7 @@ const startBrowser = Effect.fnUntraced(function* (start: StartVm) {
       host: URL.parse(address)?.host ?? "",
       role,
       label: name.slice(0, MAX_LABEL),
+      nearby: name.trim() === "" ? findTextNearby(tree, element) : [],
     };
     return target;
   });
@@ -319,7 +309,7 @@ const startBrowser = Effect.fnUntraced(function* (start: StartVm) {
 export class Browsers extends Context.Service<
   Browsers,
   {
-    /** Waits while the browsers of other work take all places. */
+    /** Waits a while when the browsers of other work take all places. */
     readonly open: (key: string, address: string) => Effect.Effect<BrowserPage, Failure>;
     /** The page as it is now, for what came later. */
     readonly look: (key: string) => Effect.Effect<BrowserPage, Failure>;
@@ -359,9 +349,13 @@ export class Browsers extends Context.Service<
           names,
           Array.from({ length: MAX_BROWSERS }, (_, index) => `clanki-browser-${index + 1}`),
         );
+        const takeName = Effect.timeoutOrElse(Queue.take(names), {
+          duration: PLACE_LIMIT,
+          orElse: () => Effect.fail(new NoBrowserFree()),
+        });
         const browsers = yield* RcMap.make({
           lookup: (_key: string) =>
-            Effect.acquireRelease(Queue.take(names), (name) => Queue.offer(names, name), {
+            Effect.acquireRelease(takeName, (name) => Queue.offer(names, name), {
               interruptible: true,
             }).pipe(Effect.flatMap((name) => startBrowser(start(name)))),
           idleTimeToLive: IDLE_TIME,

@@ -42,3 +42,16 @@ export class ActionImpossible extends AppError {
     super(message, "action_impossible", 422);
   }
 }
+
+/** Nothing is wrong, so trying again later can help. */
+export class NoBrowserFree extends AppError {
+  readonly _tag = "NoBrowserFree";
+
+  constructor() {
+    super(
+      "Nothing was opened, because all browsers are in use by other work. Try again later.",
+      "no_browser_free",
+      503,
+    );
+  }
+}

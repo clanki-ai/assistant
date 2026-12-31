@@ -5,6 +5,12 @@ import type {
   updateAutomationToolSchema,
 } from "@clanki/contracts/automations/types";
 import type {
+  ClickPlan,
+  FillPlan,
+  OpenPagePlan,
+  PressKeyPlan,
+} from "@clanki/contracts/chats/browse";
+import type {
   AddEventPlan,
   ChangeEventPlan,
   DeleteEventPlan,
@@ -33,6 +39,10 @@ export type ToolApprovalDetails =
   | { kind: "change_event"; plan: ChangeEventPlan }
   | { kind: "delete_event"; plan: DeleteEventPlan }
   | { kind: "read_page"; address: string }
+  | { kind: "open_page"; plan: OpenPagePlan }
+  | { kind: "click"; plan: ClickPlan }
+  | { kind: "fill"; plan: FillPlan }
+  | { kind: "press_key"; plan: PressKeyPlan }
   | { kind: "fallback" };
 
 export type ApprovalChange = "added" | "removed";

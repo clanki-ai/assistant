@@ -11,7 +11,8 @@ import { getVmFolder } from "@clanki/home";
 import { integrationsLayer } from "@clanki/integrations";
 import { McpServers } from "@clanki/mcp/servers";
 import { McpSignIns } from "@clanki/mcp/sign-in";
-import { Vm } from "@clanki/vm";
+import { Vm, type VmSettings } from "@clanki/vm";
+import { Browsers } from "@clanki/vm/browser";
 import { getConfig } from "#/config/index.ts";
 import { AiRequests } from "#/lib/ai/requests.ts";
 import { Installs } from "#/lib/ai/install.ts";
@@ -28,6 +29,11 @@ import { integrationSettings } from "#/lib/integrations.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mcpSettings } from "#/lib/mcp.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+
+const vmSettings: VmSettings = {
+  getFolder: () => getVmFolder(getConfig().clankiHome),
+  onError: captureUnexpectedError,
+};
 
 const layer = jobRunnerLayer.pipe(
   Layer.provideMerge(automationsLayer),
@@ -49,10 +55,8 @@ const layer = jobRunnerLayer.pipe(
       McpServers.layer,
       McpSignIns.layer,
       mcpSettings,
-      Vm.layer({
-        getFolder: () => getVmFolder(getConfig().clankiHome),
-        onError: captureUnexpectedError,
-      }),
+      Vm.layer(vmSettings),
+      Browsers.layer(vmSettings),
     ),
   ),
   Layer.provideMerge(Layer.merge(Db.layer, EntityQueries.layer)),

@@ -20,6 +20,7 @@ import {
 import { describeEventChange, describeEventDeletion, describeNewEvent } from "./calendar.ts";
 import { compareLong, compareSteps } from "./compare.ts";
 import { countHidden, toClearName } from "./text.ts";
+import { describeFilling, describeFirstUse, describeOpening } from "./website.ts";
 import type {
   ApprovalBlock,
   ApprovalChange,
@@ -397,13 +398,19 @@ function describe(
     case "read_page":
       return {
         ...EMPTY,
-        title: ["Open a page on ", { code: getPageHost(details.address) }],
-        summary: [
-          "The AI wrote this address itself, and the website sees all of it. Check that it holds nothing private.",
-        ],
+        title: [`Open a page on ${getPageHost(details.address)}`],
+        summary: ["Clanki wrote this address itself. Check that it holds nothing private."],
         blocks: [{ type: "long", title: null, text: details.address, isCode: true, isWhole: true }],
         approveLabel: "Open",
       };
+    case "open_page":
+      return { ...EMPTY, ...describeOpening(details.plan) };
+    case "click":
+      return { ...EMPTY, ...describeFirstUse(details.plan.target, null) };
+    case "press_key":
+      return { ...EMPTY, ...describeFirstUse(details.plan.target, details.plan.key) };
+    case "fill":
+      return { ...EMPTY, ...describeFilling(details.plan) };
     case "fallback": {
       const text = JSON.stringify(input ?? null, null, 2);
       return origin
