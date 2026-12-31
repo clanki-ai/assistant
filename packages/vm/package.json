@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
     "./errors": "./src/errors.ts",
     "./read-page": "./src/read-page.ts"
   },
   "scripts": {
+    "browse": "node scripts/browse.ts",
     "read-page": "node scripts/read-page.ts",
     "run-in-vm": "node scripts/run.ts"
   },

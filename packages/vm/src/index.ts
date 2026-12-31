@@ -11,7 +11,7 @@ import * as RcRef from "effect/RcRef";
 import type * as Scope from "effect/Scope";
 
 import type { VmFailed, VmUnsupported } from "./errors.ts";
-import { startMicrosandbox } from "./microsandbox.ts";
+import { type Machine, startMicrosandbox } from "./microsandbox.ts";
 
 export type VmSettings = {
   /** For the program that runs the VM, and its disk. */
@@ -43,7 +43,21 @@ export type RunningVm = {
   ) => Effect.Effect<OpenProgram, VmFailed, Scope.Scope>;
 };
 
-type StartVm = Effect.Effect<RunningVm, VmFailed | VmUnsupported, Scope.Scope>;
+export type StartVm = Effect.Effect<RunningVm, VmFailed | VmUnsupported, Scope.Scope>;
+
+const SHARED_VM: Machine = {
+  name: "clanki",
+  /** Debian with Chromium 160, of which this is the tag `stable` on 2026-12-29. */
+  image:
+    "docker.io/chromedp/headless-shell@sha256:4e0b5aa7371da0f37d5aec4287254ee074753ad220a25206332a11459ae2e0b0",
+  memoryMib: 1024,
+};
+
+const startSharedVm = (settings: VmSettings): StartVm =>
+  Effect.tap(startMicrosandbox(settings, SHARED_VM), ({ run }) =>
+    // Its address gets ready 2 seconds after the start, and Chromium then drops what it is loading.
+    run("sh", ["-c", "echo 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6"]),
+  );
 
 /**
  * An idle VM keeps the memory of every page it read, some 750 MB after four, and starts again in 2
@@ -67,7 +81,7 @@ export class Vm extends Context.Service<
     ) => Effect.Effect<OpenProgram, VmFailed | VmUnsupported, Scope.Scope>;
   }
 >()("@clanki/vm/Vm") {
-  static readonly layer = (settings: VmSettings) => Vm.layerOf(startMicrosandbox(settings));
+  static readonly layer = (settings: VmSettings) => Vm.layerOf(startSharedVm(settings));
 
   /** @internal Exported for its tests. */
   static readonly layerOf = (start: StartVm) =>

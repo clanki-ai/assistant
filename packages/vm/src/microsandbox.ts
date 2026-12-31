@@ -20,13 +20,10 @@ const RUNTIME_CHECKSUMS: Partial<Record<string, string>> = {
   "linux-x64": "7a7b6914f58bc0806585b128ce99b26088b2572a42be87531ef4424281b42572",
 };
 
-/** Debian with Chromium 160, of which this is the tag `stable` on 2026-12-29. */
-const IMAGE =
-  "docker.io/chromedp/headless-shell@sha256:4e0b5aa7371da0f37d5aec4287254ee074753ad220a25206332a11459ae2e0b0";
+/** A second VM with the same name replaces the first. */
+export type Machine = { name: string; image: string; memoryMib: number };
 
-const NAME = "clanki";
 const CPUS = 2;
-const MEMORY_MIB = 1024;
 const STOP_LIMIT_MS = 3_000;
 
 /** The version of Darwin in macOS 14, for which microsandbox is built. */
@@ -88,7 +85,10 @@ const end = async (program: ExecHandle) => {
   await program.kill().catch(() => program.wait());
 };
 
-export const startMicrosandbox = Effect.fn("startMicrosandbox")(function* (settings: VmSettings) {
+export const startMicrosandbox = Effect.fn("startMicrosandbox")(function* (
+  settings: VmSettings,
+  machine: Machine,
+) {
   const { getFolder, onError } = settings;
   const folder = getFolder();
   const expectedArchiveSha256 = yield* checkSupport;
@@ -105,10 +105,10 @@ export const startMicrosandbox = Effect.fn("startMicrosandbox")(function* (setti
   const sandbox = yield* Effect.acquireRelease(
     attempt("The virtual machine could not be started.", async (signal) => {
       const creation = await new LocalContext({ home }).sandboxes
-        .builder(NAME)
-        .image(IMAGE)
+        .builder(machine.name)
+        .image(machine.image)
         .cpus(CPUS)
-        .memory(MEMORY_MIB)
+        .memory(machine.memoryMib)
         // Not the network of the owner, nor this computer.
         .network((network) => network.policy(NetworkPolicy.fromProfiles(["public"])))
         // What a crash left behind.
@@ -162,7 +162,5 @@ export const startMicrosandbox = Effect.fn("startMicrosandbox")(function* (setti
     };
   });
 
-  // Its address gets ready 2 seconds after the start, and Chromium then drops what it is loading.
-  yield* run("sh", ["-c", "echo 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6"]);
   return { run, open };
 });

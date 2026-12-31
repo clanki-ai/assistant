@@ -24,3 +24,21 @@ export class PageUnreadable extends AppError {
     super(message, "page_unreadable", 502);
   }
 }
+
+/** The element is not on the page now, or it is no longer the one that was inspected. */
+export class PageChanged extends AppError {
+  readonly _tag = "PageChanged";
+
+  constructor(message: string) {
+    super(message, "page_changed", 409);
+  }
+}
+
+/** The element is of a kind for which this cannot be done, so nothing happened. */
+export class ActionImpossible extends AppError {
+  readonly _tag = "ActionImpossible";
+
+  constructor(message: string) {
+    super(message, "action_impossible", 422);
+  }
+}
