@@ -146,7 +146,11 @@ export const startTurn = Effect.fnUntraced(function* ({
     ([READ_PAGE_TOOL, ...BROWSE_TOOLS].includes(name) && !chat.parentCallId);
   const tools = isTask
     ? agentTools.filter(({ name }) => !isLeftOut(name))
-    : [...agentTools, ...(yield* createParentTools(chat))];
+    : [
+        // It takes many steps, and the user must be able to go on talking in the meantime.
+        ...agentTools.filter(({ name }) => !BROWSE_TOOLS.includes(name)),
+        ...(yield* createParentTools(chat)),
+      ];
   // In a message, because a new note in the system prompt would make every chat miss the vendor's cache.
   const news = hashNotes(notes) === chat.notesHash ? undefined : describeNotes(notes);
   const session = provider.openSession({

@@ -34,7 +34,7 @@ export const createReadPageTool = Effect.fnUntraced(function* (userId: string) {
   const services = yield* Effect.context<Db | EntityQueries>();
   return defineTool({
     name: READ_PAGE_TOOL,
-    description: `Open one web page and read its text, such as a tracking page or an article. It is opened in a new browser without any sign-in, so a page that asks to sign in cannot be read. You cannot click or fill in anything on it: open_page can. The first time this can take a few minutes, because Clanki then downloads that browser.
+    description: `Open one web page and read its text, such as a tracking page or an article. It is opened in a new browser without any sign-in, so a page that asks to sign in cannot be read. You cannot click or fill in anything on it. The first time this can take a few minutes, because Clanki then downloads that browser.
 
 - address: the whole address, exactly as you found it in what the user wrote, a mail, a row, a search result or another page. Then it opens at once. When a mail has it in HTML, write &amp; as &. The user has to approve an address that you made up or changed, because the website sees all of it.
 - You get the text that a visitor sees, cut off when it is long, and the links on the page. address in the answer is where the page ended up.`,

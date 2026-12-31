@@ -120,18 +120,11 @@ async function ask<T>(schema: Schema.Decoder<T>, method: string, path: string, b
   return Schema.decodeUnknownSync(Schema.Struct({ data: schema }))(await response?.json()).data;
 }
 
-const loadChat = (id: string) => ask(chatSchema, "GET", `/api/chats/${id}`);
 const loadTasks = (id: string) =>
   ask(chatTasksApi.endpoints.GET.data, "GET", `/api/chats/${id}/tasks`);
 
 const startChat = async (text: string) =>
   (await ask(chatSchema, "POST", "/api/thread", { text })).id;
-const settled = (id: string) =>
-  vi.waitFor(async () => {
-    const { messages } = await loadChat(id);
-    expect(messages.at(-1)?.status).toBe("done");
-  });
-
 type Card = { chatId: string; input: unknown };
 
 /** As the AI calls a tool, and with what the user says to its card when there is one. */
@@ -160,20 +153,21 @@ async function call(
   return { ...(await running), hasAsked: card !== null, card: card?.input };
 }
 
-/** Lets the AI do this in a new chat, and fails when it failed. */
-async function inChat(work: Work) {
+const startTask = (turn: Turn, brief: string) =>
+  call(turn, "start_background_task", { title: "A task", brief });
+
+/** Lets the AI do this in a background task of a new chat, and fails when it failed. */
+async function inTask(work: Work) {
   const outcome: PromiseWithResolvers<unknown> = Promise.withResolvers();
-  script.set("Do it", async (turn) => outcome.resolve(await Promise.allSettled([work(turn)])));
+  script.set("Do it", (turn) => startTask(turn, "The work"));
+  script.set("The work", async (turn) => outcome.resolve(await Promise.allSettled([work(turn)])));
   const id = await startChat(`Do it on ${SHOP} or ${BANK}`);
   expect(await outcome.promise).toMatchObject([{ status: "fulfilled" }]);
-  await settled(id);
-  return id;
+  await vi.waitFor(async () => expect(await loadTasks(id)).toMatchObject([{ state: "done" }]));
 }
-const startTask = (turn: Turn, brief: string) =>
-  call(turn, "start_background_task", { title: brief, brief });
 
 it("asks to open only an address that the AI wrote, also when a page showed it", async () => {
-  await inChat(async (turn) => {
+  await inTask(async (turn) => {
     const changed = `${SHOP}?note=secret`;
     expect(await call(turn, "open_page", { address: SHOP })).toMatchObject({ hasAsked: false });
     expect(await call(turn, "open_page", { address: changed })).toMatchObject({ hasAsked: true });
@@ -185,7 +179,7 @@ it("asks to open only an address that the AI wrote, also when a page showed it",
 });
 
 it("asks for all that it types, and once for each website before it clicks", async () => {
-  await inChat(async (turn) => {
+  await inTask(async (turn) => {
     const use = async (name: string, args: unknown, says?: "approve" | "deny") =>
       (await call(turn, name, args, says && { says })).hasAsked;
     await use("open_page", { address: SHOP });
@@ -218,7 +212,7 @@ it("asks for all that it types, and once for each website before it clicks", asy
 });
 
 it("takes an approved address as the approval of its website, but not of the next address there", async () => {
-  await inChat(async (turn) => {
+  await inTask(async (turn) => {
     const use = async (name: string, args: unknown) => (await call(turn, name, args)).hasAsked;
     expect(await use("open_page", { address: "https://www.shop.example/a" })).toBe(true);
     // The website sends its visitors on to this one.
@@ -230,7 +224,7 @@ it("takes an approved address as the approval of its website, but not of the nex
 });
 
 it("always asks on a page without a website", async () => {
-  await inChat(async (turn) => {
+  await inTask(async (turn) => {
     await call(turn, "open_page", { address: SHOP });
     for (const [key] of pages) {
       pages.set(key, "about:blank");
@@ -241,7 +235,7 @@ it("always asks on a page without a website", async () => {
 });
 
 it("shows what the elements are, and does nothing when they changed before the approval", async () => {
-  await inChat(async (turn) => {
+  await inTask(async (turn) => {
     await call(turn, "open_page", { address: SHOP });
     const filled = await call(
       turn,
@@ -262,38 +256,59 @@ it("shows what the elements are, and does nothing when they changed before the a
 
 it("does not ask to type in a checkbox, which cannot work", async () => {
   seen.role = "checkbox";
-  await inChat(async (turn) => {
+  await inTask(async (turn) => {
     await call(turn, "open_page", { address: SHOP });
     const fields = [{ element: 3, value: "on" }];
     expect(await call(turn, "fill", { fields })).toMatchObject({ hasAsked: false, isError: true });
   });
 });
 
-it("gives the chat and each task a browser and approvals of its own, and closes that of a task", async () => {
-  let keysInTask: string[] = [];
-  let taskResult: unknown;
-  script.set("Look it up", async (turn) => {
-    // Not the page of the chat.
-    const before = await call(turn, "look_at_page", { key: "chat", chatId: "chat" });
-    await call(turn, "open_page", { address: SHOP });
-    const { hasAsked } = await call(turn, "click", { element: 1 });
-    taskResult = { hadPage: !before.isError, hasAsked };
-    keysInTask = [...pages.keys()];
+it("gives each task a browser and approvals of its own, and closes it after that", async () => {
+  const tasks = ["First", "Second"].map((name) => {
+    const ready = Promise.withResolvers<undefined>();
+    const end = Promise.withResolvers<undefined>();
+    const result: { hadPage?: boolean; hasAsked?: boolean } = {};
+    script.set(`${name} lookup`, async (turn) => {
+      const before = await call(turn, "look_at_page", { key: "chat", chatId: "chat" });
+      await call(turn, "open_page", { address: SHOP });
+      const { hasAsked } = await call(turn, "click", { element: 1 });
+      Object.assign(result, { hadPage: !before.isError, hasAsked });
+      ready.resolve(undefined);
+      await end.promise;
+    });
+    return { name, ready, end, result };
   });
-  const chatId = await inChat(async (turn) => {
-    await call(turn, "open_page", { address: SHOP });
-    await call(turn, "click", { element: 1 });
-    await startTask(turn, "Look it up");
+  script.set("Do both", async (turn) => {
+    for (const { name, ready } of tasks) {
+      await startTask(turn, `${name} lookup`);
+      await ready.promise;
+    }
   });
-  const task = await vi.waitFor(async () => {
-    const [found] = await loadTasks(chatId);
-    expect(found?.state).toBe("done");
-    return found;
-  });
+  const chatId = await startChat(`Do both on ${SHOP}`);
+  await Promise.all(tasks.map(({ ready }) => ready.promise));
 
-  expect(taskResult).toStrictEqual({ hadPage: false, hasAsked: true });
-  expect(keysInTask).toStrictEqual([chatId, task?.id]);
-  await vi.waitFor(() => expect([...pages.keys()]).toStrictEqual([chatId]));
+  expect(tasks.map(({ result }) => result)).toStrictEqual([
+    { hadPage: false, hasAsked: true },
+    { hadPage: false, hasAsked: true },
+  ]);
+  const ids = (await loadTasks(chatId)).map(({ id }) => id);
+  expect([...pages.keys()].toSorted()).toStrictEqual(ids.toSorted());
+  for (const { end } of tasks) {
+    end.resolve(undefined);
+  }
+  await vi.waitFor(() => expect(pages.size).toBe(0));
+});
+
+it("leaves websites to background tasks, so that the user can go on talking", async () => {
+  let outcome: unknown;
+  script.set("Look at it", async ({ gate }) => {
+    outcome = await gate
+      .run({ id: "open", name: "open_page", args: { address: SHOP } })
+      .catch(() => "refused");
+  });
+  await startChat(`Look at it: ${SHOP}`);
+  await vi.waitFor(() => expect(outcome).toBe("refused"));
+  expect(pages.size).toBe(0);
 });
 
 const loadCall = async (id: string) =>
@@ -306,12 +321,14 @@ it("stops waiting for a browser when the user stops the answer", async () => {
     result = await gate.run({ id: "open", name: "look_at_page", args: {} });
     await gate.run({ id: "wait", name: "open_page", args: { address: SHOP } });
   });
-  const id = await startChat(`Look it up at ${SHOP}`);
+  script.set("Start", (turn) => startTask(turn, "Look it up"));
+  const id = await startChat(`Start on ${SHOP}`);
   await vi.waitFor(async () => expect((await loadCall("wait"))?.state).toBe("running"));
+  const [task] = await loadTasks(id);
   await ask(Schema.Unknown, "DELETE", "/api/thread");
   expect(result).toMatchObject({ isError: true });
   expect(await loadCall("wait")).toMatchObject({
-    chatId: id,
+    chatId: task?.id,
     state: "failed",
     result: "The page was not opened, because the answer was stopped.",
   });
