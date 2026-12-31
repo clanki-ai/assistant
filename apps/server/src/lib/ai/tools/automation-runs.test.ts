@@ -59,7 +59,9 @@ async function addRun(
 }
 
 async function listRuns(input: unknown) {
-  const tools = await runEffect(createAgentTools(userId, modelChoice, { notes: null }));
+  const tools = await runEffect(
+    createAgentTools({ id: "chat", userId }, modelChoice, { notes: null }),
+  );
   const tool = tools.find(({ name }) => name === "list_automation_runs");
   if (!tool) {
     throw new Error("There is no list_automation_runs");

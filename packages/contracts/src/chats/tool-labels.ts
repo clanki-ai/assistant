@@ -29,6 +29,11 @@ const OWN_TOOL_LABELS = {
   stop_background_task: "Stopping a background task",
   stay_silent: "Deciding whether to tell you",
   read_page: "Reading a web page",
+  open_page: "Opening a web page",
+  look_at_page: "Looking at a web page",
+  click: "Clicking on a website",
+  fill: "Filling in a form",
+  press_key: "Using a website",
   web_search: "Searching the web",
 } satisfies Record<string, string>;
 

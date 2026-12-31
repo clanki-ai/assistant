@@ -70,7 +70,11 @@ const countUsed = () =>
 
 it("ends a query when the answer is stopped", async () => {
   const tools = await runEffect(
-    createAgentTools(testSession.userId, { provider: "claude", model: null }, { notes: null }),
+    createAgentTools(
+      { id: "chat", userId: testSession.userId },
+      { provider: "claude", model: null },
+      { notes: null },
+    ),
   );
   const turn = new AbortController();
   const sql =

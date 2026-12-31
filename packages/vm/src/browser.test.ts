@@ -1,3 +1,4 @@
+import { keySchema } from "@clanki/contracts/chats/browse";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -5,7 +6,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
-import { Browsers, keySchema } from "./browser.ts";
+import { Browsers } from "./browser.ts";
 import type { StartVm } from "./index.ts";
 
 const parseQuestion = Schema.decodeUnknownSync(
@@ -121,18 +122,23 @@ const open = (key: string, address = FORM) =>
 const inspect = (key: string, element: number) =>
   Browsers.use((browsers) => browsers.inspect(key, element));
 
-it.effect("runs four browsers, and keeps the next work waiting until one is idle", () => {
+it.effect("runs four browsers, and keeps other work waiting for a minute until one is idle", () => {
   const { seen, layer } = fakeBrowsers();
   return Effect.gen(function* () {
     yield* Effect.forEach(["a", "b", "c", "d"], (key) => open(key), { concurrency: "unbounded" });
-    const fifth = yield* Effect.forkChild(open("e"));
-    yield* TestClock.adjust("4 minutes");
+    yield* TestClock.adjust("3 minutes");
     yield* open("a");
+    const inVain = yield* Effect.forkChild(Effect.flip(open("e")), { startImmediately: true });
+    yield* TestClock.adjust("59 seconds");
+    expect(inVain.pollUnsafe()).toBeUndefined();
+    yield* TestClock.adjust("1 second");
+    expect((yield* Fiber.join(inVain)).code).toBe("no_browser_free");
     expect(seen.running.size).toBe(4);
     expect(seen.started).toBe(4);
-    expect(fifth.pollUnsafe()).toBeUndefined();
 
-    yield* TestClock.adjust("1 minute");
+    yield* TestClock.adjust("30 seconds");
+    const fifth = yield* Effect.forkChild(open("e"), { startImmediately: true });
+    yield* TestClock.adjust("30 seconds");
     expect((yield* Fiber.join(fifth)).address).toBe(FORM);
     // The browser of "a" was used in the meantime.
     expect((yield* inspect("a", 4)).label).toBe("Send");
@@ -233,6 +239,25 @@ it.effect("acts only on the page and the elements that were inspected", () => {
 
     yield* browsers.click("a", send);
     expect(seen.actions.at(-1)).toBe("click 4");
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("tells which texts are next to an element without a name", () => {
+  const { page, layer } = fakeBrowsers();
+  page.elements.set(3, { role: "textbox", name: "" });
+  return Effect.gen(function* () {
+    page.extraText = " 5 'Ex: it's 12'\n 6 'Help'";
+    yield* open("a");
+    expect((yield* inspect("a", 3)).nearby).toStrictEqual(["Name", "Send"]);
+    expect((yield* inspect("a", 2)).nearby).toStrictEqual([]);
+    page.elements.delete(4);
+    page.elements.set(2, { role: "textbox", name: "Name' value='secret" });
+    const field = yield* inspect("a", 3);
+    expect(field.nearby).toStrictEqual(["Name", "Ex: it's 12"]);
+
+    page.extraText = " 5 'Password'";
+    const fill = Browsers.use((browsers) => browsers.fill("a", [{ target: field, value: "x" }]));
+    expect((yield* Effect.flip(fill)).code).toBe("page_changed");
   }).pipe(Effect.provide(layer));
 });
 

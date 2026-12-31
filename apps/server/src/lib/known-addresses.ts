@@ -1,3 +1,4 @@
+import { OPEN_PAGE_TOOL } from "@clanki/contracts/chats/browse";
 import { READ_PAGE_TOOL } from "@clanki/contracts/chats/read-page";
 import { entityNameInSql, quoteIdentifier } from "@clanki/db/raw-sql";
 import { chatMessages, chats, chatToolCalls, ontologyEntities } from "@clanki/db/schema";
@@ -52,10 +53,11 @@ const holds = (text: SQLiteColumn, { plain, escaped, all }: Spellings): SQL =>
 const isInChats = (userId: string, address: string, spellings: Spellings) =>
   query((db) => {
     const ownChats = db.select({ id: chats.id }).from(chats).where(eq(chats.userId, userId));
-    const isOpened = and(
-      eq(chatToolCalls.name, READ_PAGE_TOOL),
-      eq(chatToolCalls.state, "finished"),
-    );
+    const isFinished = eq(chatToolCalls.state, "finished");
+    const isRead = and(eq(chatToolCalls.name, READ_PAGE_TOOL), isFinished);
+    // Not its result: a page that the AI can fill in can repeat what it typed.
+    const isOpened = or(isRead, and(eq(chatToolCalls.name, OPEN_PAGE_TOOL), isFinished));
+    const opened = sql`json_extract(${chatToolCalls.input}, '$.address')`;
     return db
       .select({ found: sql`1` })
       .from(chatMessages)
@@ -74,9 +76,9 @@ const isInChats = (userId: string, address: string, spellings: Spellings) =>
             and(
               inArray(chatToolCalls.chatId, ownChats),
               or(
-                and(isOpened, eq(chatToolCalls.input, JSON.stringify({ address }))),
+                and(isOpened, eq(opened, address)),
                 and(
-                  or(isOpened, eq(chatToolCalls.name, "web_search")),
+                  or(isRead, eq(chatToolCalls.name, "web_search")),
                   holds(chatToolCalls.result, spellings),
                 ),
               ),
@@ -114,7 +116,7 @@ const isInRows = Effect.fnUntraced(function* ({ plain, escaped, all }: Spellings
 
 /**
  * Whether someone else than the AI wrote this address: the user, a mail or another row, a search result
- * or a page that was opened. The AI can put data of the user in one that it writes itself, which the
+ * or a page that was read. The AI can put data of the user in one that it writes itself, which the
  * website then gets.
  */
 export const isKnownAddress = Effect.fnUntraced(function* (userId: string, address: string) {

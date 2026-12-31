@@ -1,4 +1,5 @@
 import type { AgentSession } from "@clanki/providers";
+import { Browsers } from "@clanki/vm/browser";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
@@ -140,10 +141,15 @@ export const requirePlace = <E, R>(
     hasStarted ? Effect.void : Effect.fail(new NoRoomForTask()),
   );
 
-export const givePlaceBack = Effect.fnUntraced(function* ({ parentId }: Pick<ChatRow, "parentId">) {
+/** When a task ends, also the place of its browser, which would stay open for some minutes. */
+export const givePlaceBack = Effect.fnUntraced(function* ({
+  id,
+  parentId,
+}: Pick<ChatRow, "id" | "parentId">) {
   if (parentId !== null) {
     const { places } = yield* Turns;
     yield* Semaphore.release(places, 1);
+    yield* Browsers.use((browsers) => browsers.close(id));
   }
 });
 

@@ -64,11 +64,15 @@ export function defineTool<Input, R>(
   };
 }
 
-/** `prepare` turns the input into the plan that the user sees and approves, and only that runs. */
+/**
+ * `prepare` turns the input into the plan that the user sees and approves, and only that runs. It
+ * always asks, unless `needsApproval` decides by the plan.
+ */
 export function definePlannedTool<Input, Plan, R1, R2>({
   inputSchema,
   prepare,
   planSchema,
+  needsApproval = true,
   run,
   ...tool
 }: ToolName & {
@@ -76,7 +80,8 @@ export function definePlannedTool<Input, Plan, R1, R2>({
   inputSchema: ToolInput<Input>;
   prepare: (input: Input) => Effect.Effect<Plan, AppError, R1>;
   planSchema: ToolInput<Plan>;
-  run: (plan: Plan) => Effect.Effect<unknown, AppError, R2>;
+  needsApproval?: AgentTool["needsApproval"];
+  run: (plan: Plan, turnEnd: AbortSignal) => Effect.Effect<unknown, AppError, R2>;
 }) {
   const planned = defineTool({
     ...tool,
@@ -84,5 +89,5 @@ export function definePlannedTool<Input, Plan, R1, R2>({
     run: (input: Input, turnEnd) => untilAborted(turnEnd, prepare(input), () => new TurnOver()),
   });
   const { execute } = defineTool({ ...tool, inputSchema: planSchema, run });
-  return { ...planned, needsApproval: true, prepare: planned.execute, execute };
+  return { ...planned, needsApproval, prepare: planned.execute, execute };
 }

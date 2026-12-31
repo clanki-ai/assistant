@@ -20,6 +20,7 @@
     "./apps/types": "./src/apps/types.ts",
     "./automations/tool-input": "./src/automations/tool-input.ts",
     "./automations/types": "./src/automations/types.ts",
+    "./chats/browse": "./src/chats/browse.ts",
     "./chats/call-steps": "./src/chats/call-steps.ts",
     "./chats/files": "./src/chats/files.ts",
     "./chats/images": "./src/chats/images.ts",

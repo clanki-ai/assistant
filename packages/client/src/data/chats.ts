@@ -22,6 +22,7 @@ import { buildRequest } from "@clanki/contracts/api/contract";
 import { canAnswer, type QuestionReply } from "@clanki/contracts/chats/questions";
 import { withoutSilence } from "@clanki/contracts/chats/silence";
 import { START_TASK_TOOL, startTaskSchema } from "@clanki/contracts/chats/tasks";
+import { OPEN_PAGE_TOOL } from "@clanki/contracts/chats/browse";
 import { getPageHost, READ_PAGE_TOOL, readPageSchema } from "@clanki/contracts/chats/read-page";
 import { getOwnToolLabel } from "@clanki/contracts/chats/tool-labels";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
@@ -78,7 +79,10 @@ const parseStart = Schema.decodeUnknownOption(startTaskSchema);
 function describeOwnTool(name: string, input: unknown): string {
   const label = getOwnToolLabel(name);
   const search = name === "web_search" ? Option.getOrNull(parseSearch(input)) : null;
-  const page = name === READ_PAGE_TOOL ? Option.getOrNull(parseReadPage(input)) : null;
+  const page =
+    name === READ_PAGE_TOOL || name === OPEN_PAGE_TOOL
+      ? Option.getOrNull(parseReadPage(input))
+      : null;
   const task = name === START_TASK_TOOL ? Option.getOrNull(parseStart(input)) : null;
   if (search) {
     return `${label} for “${search.query}”`;

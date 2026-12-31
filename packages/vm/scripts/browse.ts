@@ -6,13 +6,14 @@
  * A step is `{"click": element}`, `{"fill": {element: value}}` or `{"press": [element, key]}`. An element
  * is what its line has, such as `button 'Track'`. `"keys": 5` starts five. With `"stay": 60` the browsers stay a minute longer, to look at their memory.
  */
+import { keySchema } from "@clanki/contracts/chats/browse";
 import { getClankiHome, getVmFolder, loadCheckoutHome } from "@clanki/home";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { type BrowserPage, Browsers, keySchema } from "../src/browser.ts";
+import { type BrowserPage, Browsers } from "../src/browser.ts";
 
 const planSchema = Schema.fromJsonString(
   Schema.Struct({

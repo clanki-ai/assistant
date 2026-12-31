@@ -252,9 +252,10 @@ function Block({ block }: { block: ApprovalBlock }) {
         <div className="flex flex-col gap-1">
           {block.title ? <p className="m-0">{block.title}</p> : null}
           <dl className="m-0 flex flex-col gap-1 rounded-lg bg-muted px-3 py-2">
-            {block.values.map(({ name, value, change }) => (
+            {block.values.map(({ name, value, change }, index) => (
               <div
-                key={`${change} ${name}`}
+                // oxlint-disable-next-line react/no-array-index-key -- the values never move
+                key={index}
                 className={cn(
                   "grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3",
                   getChangeStyle(change),
@@ -264,8 +265,8 @@ function Block({ block }: { block: ApprovalBlock }) {
                   <ChangeLabel change={change} />
                   <VisibleText text={name} />
                 </dt>
-                <dd className="m-0 text-foreground">
-                  <InlineText text={value} />
+                <dd className="m-0 whitespace-pre-wrap text-foreground">
+                  <InlineText text={value} keepLines />
                 </dd>
               </div>
             ))}

@@ -107,3 +107,15 @@ it("knows what a search or an opened page gave, and what was opened before", asy
   const known = ["https://a.example/1", "https://a.example/2", "https://a.example/3", PARCEL];
   expect(await Promise.all(known.map(isKnown))).toStrictEqual(known.map(() => true));
 });
+
+it("knows an address that was opened in the browser, and not what that page says", async () => {
+  await call(
+    "open_page",
+    { address: PARCEL, host: "post.example", isKnown: false },
+    "https://a.example/typed",
+    "finished",
+  );
+  await call("open_page", { address: "https://a.example/no" }, "", "denied");
+  const addresses = [PARCEL, "https://a.example/typed", "https://a.example/no"];
+  expect(await Promise.all(addresses.map(isKnown))).toStrictEqual([true, false, false]);
+});

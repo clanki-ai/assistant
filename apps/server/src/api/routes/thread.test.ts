@@ -964,6 +964,11 @@ it("starts a task for an automation, which reports to a new thread when there is
   const chatId = (await loadThread())?.id ?? "";
   const { id } = await findTask(chatId, "Morning mail");
   expect(await load(id)).toMatchObject({ parentId: chatId, model: "small" });
+  // Nobody would notice what it does on the web.
+  const tools = openedWith.mock.calls[0]?.[0];
+  expect(tools).toContain("query_rows");
+  expect(tools).not.toContain("read_page");
+  expect(tools).not.toContain("open_page");
   finish();
 
   const { model, messages } = await settled(chatId, 2);
