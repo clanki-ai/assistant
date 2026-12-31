@@ -43,7 +43,15 @@ const prepare = Effect.fnUntraced(function* (
   options: Options,
 ) {
   if (connection.type === "cookie") {
-    const send: Send = (signal) => fetch(path, { ...options, credentials: "include", signal });
+    const send: Send = (signal) =>
+      fetch(path, {
+        ...options,
+        credentials: "include",
+        // Otherwise Chrome holds a request back for 20 seconds while another one of the same path is
+        // open, such as the end of a sign-in while the page waits for it.
+        cache: "no-store",
+        signal,
+      });
     return send;
   }
   const { token } = connection;
