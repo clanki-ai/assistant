@@ -20,6 +20,8 @@ const parseQuestion = Schema.decodeUnknownSync(
             url: Schema.optionalKey(Schema.String),
             backendNodeId: Schema.optionalKey(Schema.Number),
             value: Schema.optionalKey(Schema.String),
+            selector: Schema.optionalKey(Schema.String),
+            script: Schema.optionalKey(Schema.String),
           }),
         ),
       }),
@@ -41,14 +43,28 @@ function fakeBrowsers() {
       [4, { role: "button", name: "Send" }],
     ]),
     extraText: "",
+    /** Of the elements in `extraText`. */
+    details: new Map<number, Element & { selector?: string }>(),
+    canMark: true,
   };
-  const seen = { running: new Set<string>(), started: 0, actions: new Array<string>() };
+  const seen = {
+    running: new Set<string>(),
+    started: 0,
+    actions: new Array<string>(),
+    scripts: new Array<string>(),
+  };
 
   const answer = (
     tool: string,
-    input: { url?: string; backendNodeId?: number; value?: string },
+    input: {
+      url?: string;
+      backendNodeId?: number;
+      value?: string;
+      selector?: string;
+      script?: string;
+    },
   ) => {
-    const { url = "", backendNodeId = 0, value = "" } = input;
+    const { url = "", backendNodeId = 0, value = "", selector, script = "" } = input;
     switch (tool) {
       case "goto":
         page.address = url;
@@ -65,12 +81,15 @@ function fakeBrowsers() {
         ].join("\n");
       // Like Lightpanda, also for an element that is hidden.
       case "nodeDetails":
-        return JSON.stringify(page.elements.get(backendNodeId));
+        return JSON.stringify(page.elements.get(backendNodeId) ?? page.details.get(backendNodeId));
       case "click":
       case "fill":
       case "press":
-        seen.actions.push(`${tool} ${backendNodeId} ${value}`.trim());
+        seen.actions.push(`${tool} ${selector ?? backendNodeId} ${value}`.trim());
         return "";
+      case "evaluate":
+        seen.scripts.push(script);
+        return page.canMark ? "marked" : "none";
       default:
         return "";
     }
@@ -258,6 +277,48 @@ it.effect("tells which texts are next to an element without a name", () => {
     page.extraText = " 5 'Password'";
     const fill = Browsers.use((browsers) => browsers.fill("a", [{ target: field, value: "x" }]));
     expect((yield* Effect.flip(fill)).code).toBe("page_changed");
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("clicks on what is around a text, and only when it surely is that text", () => {
+  const { page, seen, layer } = fakeBrowsers();
+  page.elements.clear();
+  const rows = [5, 7].map((row) => ({ role: "row", name: "", selector: `tr:has(#c${row})`, row }));
+  for (const { row, ...details } of rows) {
+    page.details.set(row, details);
+    page.details.set(row + 1, { role: "StaticText", name: "Choose" });
+  }
+  page.extraText = " 5 [i] row\n  6 'Choose'\n 7 [i] row\n  8 'Choose'\n 9 'Choose'";
+  return Effect.gen(function* () {
+    const browsers = yield* Browsers;
+    yield* open("a");
+    const choose = yield* inspect("a", 8);
+
+    yield* browsers.click("a", choose);
+    expect(seen.scripts.at(-1)).toContain(
+      '{"within":"tr:has(#c7)","text":"Choose","index":0,"count":1}',
+    );
+    expect(seen.actions).toStrictEqual(["click [data-clanki-click]"]);
+
+    page.canMark = false;
+    expect((yield* Effect.flip(browsers.click("a", choose))).code).toBe("action_impossible");
+    expect(seen.actions).toHaveLength(1);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("says when a click changed nothing, and waits a while for what comes later", () => {
+  const { page, layer } = fakeBrowsers();
+  return Effect.gen(function* () {
+    const browsers = yield* Browsers;
+    yield* open("a");
+    expect((yield* browsers.click("a", yield* inspect("a", 4))).hasChanged).toBe(false);
+
+    const looking = yield* Effect.forkChild(browsers.look("a"), { startImmediately: true });
+    yield* TestClock.adjust("9 seconds");
+    expect(looking.pollUnsafe()).toBeUndefined();
+    page.extraText = " 5 'Free times'";
+    yield* TestClock.adjust("1 second");
+    expect((yield* Fiber.join(looking)).text).toContain("Free times");
   }).pipe(Effect.provide(layer));
 });
 

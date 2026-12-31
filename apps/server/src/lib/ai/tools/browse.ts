@@ -92,7 +92,7 @@ export const createBrowseTools = Effect.fnUntraced(function* (userId: string, ch
     defineTool({
       name: LOOK_AT_PAGE_TOOL,
       description:
-        "See the page that is open in the browser as it is now, with what was filled in. For when something can have appeared later, or another tool says that the page changed.",
+        "See the page that is open in the browser as it is now, with what was filled in. For when something can have appeared later, or another tool says that the page changed. When it is still what you saw last, this waits up to 12 seconds for something new. Do this when a page that you opened misses what should be there, because some show it only after 10 seconds.",
       inputSchema: toToolInput(jsonRecordSchema),
       run: (_input, turnEnd) =>
         beforeTurnEnd(
@@ -102,9 +102,10 @@ export const createBrowseTools = Effect.fnUntraced(function* (userId: string, ch
     }),
     definePlannedTool({
       name: CLICK_TOOL,
-      description: `Click on one element of the open page, such as a button, a link, a checkbox or a radio button. You get the page as it is after that. The user approves each website once.
+      description: `Click on one element of the open page, such as a button, a link, a checkbox, a radio button or a plain text. You get the page as it is after that. hasChanged says whether anything on it is different now. The user approves each website once.
 
 - element: its number in the page that you got last.
+- When a click on a row or another large element changes nothing, click on the text in it that says what to do, such as "Choose".
 - A link that opens a new window opens in this browser instead. When the page asks "are you sure?" in a window of the browser, the answer is always no.`,
       inputSchema: toToolInput(clickSchema),
       prepare: ({ element }) => Effect.map(inspect(element), (target) => ({ target })),
@@ -151,7 +152,7 @@ export const createBrowseTools = Effect.fnUntraced(function* (userId: string, ch
     }),
     definePlannedTool({
       name: PRESS_KEY_TOOL,
-      description: `Press one key in an element of the open page, such as Enter in a search field without a button, or an arrow in a list. It cannot type text: use ${FILL_TOOL} for that. You get the page as it is after that. The user approves each website once.
+      description: `Press one key in an element of the open page, such as Enter in a search field without a button, or an arrow in a list. It cannot type text: use ${FILL_TOOL} for that. You get the page as it is after that, and hasChanged as with ${CLICK_TOOL}. The user approves each website once.
 
 - element: its number in the page that you got last.`,
       inputSchema: toToolInput(pressKeySchema),

@@ -42,6 +42,9 @@ export type BrowserPage = {
   isCutOff: boolean;
 };
 
+/** `hasChanged` tells apart a click that did nothing, which the page itself does not show. */
+export type UsedPage = BrowserPage & { hasChanged: boolean };
+
 export type Field = { target: Target; value: string };
 
 /** The page that was open is gone after `VmFailed`, and the next `open` starts a new browser. */
@@ -70,7 +73,37 @@ const TIME_LIMIT = "75 seconds";
 
 const MAX_LABEL = 200;
 
-const TOOLS = "goto,tree,nodeDetails,getUrl,waitForState,click,fill,press";
+/** A page can show more long after it says that it has loaded, such as when it first waits for a frame. */
+const LOOK_AGAIN_EVERY = "1 second";
+const LOOK_AGAIN_TIMES = 12;
+
+/** `evaluate` runs only `MARK_TEXT`. */
+const TOOLS = "goto,tree,nodeDetails,getUrl,waitForState,click,fill,press,evaluate";
+
+const TEXT_ROLE = "StaticText";
+const MARK = "data-clanki-click";
+const toWords = (text: string) => text.replaceAll(/\s+/g, " ").trim();
+
+/**
+ * Lightpanda clicks only on elements, and leaves out some that are nothing but their text, such as the
+ * label of a hidden checkbox. So this marks what is around a text. It must find the text as often as the
+ * tree of the page has it there, because otherwise it could be another one.
+ */
+const markText = (input: { within: string | null; text: string; index: number; count: number }) =>
+  `(({ within, text, index, count }) => {
+  for (const old of document.querySelectorAll("[${MARK}]")) old.removeAttribute("${MARK}");
+  const root = within === null ? document.body : document.querySelector(within);
+  if (!root) return "none";
+  const found = [];
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const { data, parentElement } = texts.currentNode;
+    if (data.replace(/\\s+/g, " ").trim() === text && parentElement.checkVisibility()) found.push(parentElement);
+  }
+  if (found.length !== count) return "none";
+  found[index].setAttribute("${MARK}", "");
+  return "marked";
+})(${JSON.stringify(input)})`;
 
 const answerSchema = Schema.fromJsonString(
   Schema.Struct({
@@ -88,7 +121,12 @@ const answerSchema = Schema.fromJsonString(
 type Answer = typeof answerSchema.Type;
 
 const detailsSchema = Schema.fromJsonString(
-  Schema.Struct({ role: Schema.String, name: Schema.optionalKey(Schema.String) }),
+  Schema.Struct({
+    role: Schema.String,
+    name: Schema.optionalKey(Schema.String),
+    /** Its first match is this element. */
+    selector: Schema.optionalKey(Schema.String),
+  }),
 );
 
 const stopped = (cause?: unknown) =>
@@ -111,6 +149,18 @@ function findTextNearby(tree: string, element: number): string[] {
     (text) => (text === undefined ? [] : [text.slice(0, MAX_LABEL)]),
   );
 }
+
+type Line = { element: number; depth: number; role: string; name: string };
+const LINE = /^( *)(\d+)(?: \[[^\]]*\])?(?: ([\w-]+))?(?: '(.*)')?/;
+
+/** A text has no role in the tree. */
+const readLines = (tree: string): Line[] =>
+  tree.split("\n").flatMap((line) => {
+    const [, indent, element, role = "", name = ""] = LINE.exec(line) ?? [];
+    return indent === undefined
+      ? []
+      : [{ element: Number(element), depth: indent.length, role, name: toWords(name) }];
+  });
 
 function explain(message: string): string {
   return message.includes("CouldntResolveHost")
@@ -198,9 +248,10 @@ const startBrowser = Effect.fnUntraced(function* (start: StartVm) {
     return error === null ? text : yield* Effect.fail(noPage());
   });
 
-  const look = Effect.gen(function* () {
-    yield* use("waitForState", { state: "networkidle", timeout: SETTLE_LIMIT_MS });
-    const tree = yield* readTree;
+  /** What the AI saw last. */
+  let shown = "";
+  const show = Effect.fnUntraced(function* (tree: string) {
+    shown = tree;
     const { text: address } = yield* use("getUrl", {});
     const text = tree.replace(ROOT, "").trimEnd();
     const page: BrowserPage = {
@@ -211,6 +262,19 @@ const startBrowser = Effect.fnUntraced(function* (start: StartVm) {
       isCutOff: text.length > MAX_TEXT,
     };
     return page;
+  });
+  const settle = use("waitForState", { state: "networkidle", timeout: SETTLE_LIMIT_MS });
+  const read = Effect.andThen(settle, Effect.flatMap(readTree, show));
+
+  /** Nobody looks again at what they saw already, so this waits a while for something new. */
+  const look = Effect.gen(function* () {
+    yield* settle;
+    let tree = yield* readTree;
+    for (let count = 0; tree === shown && count < LOOK_AGAIN_TIMES; count += 1) {
+      yield* Effect.sleep(LOOK_AGAIN_EVERY);
+      tree = yield* readTree;
+    }
+    return yield* show(tree);
   });
 
   const inspect = Effect.fnUntraced(function* (element: number) {
@@ -247,18 +311,71 @@ const startBrowser = Effect.fnUntraced(function* (start: StartVm) {
     }
   });
 
+  /** Where to click for a text, which cannot be clicked on itself. */
+  const findAround = Effect.fnUntraced(function* ({ element, label }: Target) {
+    const lines = readLines(yield* readTree);
+    const position = lines.findIndex((line) => line.element === element);
+    let first = 0;
+    let within: string | null = null;
+    let { depth = 0 } = lines[position] ?? {};
+    // The closest element that has a selector, so that the same text elsewhere does not count.
+    for (let index = position - 1; index > 0 && within === null; index -= 1) {
+      const line = lines[index];
+      if (line && line.depth < depth) {
+        depth = line.depth;
+        const { text } = yield* use("nodeDetails", { backendNodeId: line.element });
+        within =
+          Option.getOrNull(Schema.decodeUnknownOption(detailsSchema)(text))?.selector ?? null;
+        first = within === null ? 0 : index;
+      }
+    }
+    const length = lines
+      .slice(first + 1)
+      .findIndex((line) => within !== null && line.depth <= depth);
+    const inside = lines.slice(first + 1, length === -1 ? undefined : first + 1 + length);
+    const text = toWords(label);
+    const same = inside.filter(({ role, name }) => role === "" && name === text);
+    const { text: outcome } = yield* use("evaluate", {
+      script: markText({
+        within,
+        text,
+        index: same.findIndex((line) => line.element === element),
+        count: same.length,
+      }),
+    });
+    return outcome === "marked"
+      ? { selector: `[${MARK}]` }
+      : yield* Effect.fail(
+          new ActionImpossible(
+            `Clanki cannot tell where the text of element ${element} is on the page. Click on something around it instead.`,
+          ),
+        );
+  });
+
   const act = Effect.fnUntraced(function* (
     tool: "click" | "fill" | "press",
-    { element, role }: Target,
+    target: Target,
     input: object,
   ) {
-    const { error } = yield* use(tool, { ...input, backendNodeId: element });
+    const { element, role } = target;
+    const place =
+      tool === "click" && role === TEXT_ROLE
+        ? yield* findAround(target)
+        : { backendNodeId: element };
+    const { error } = yield* use(tool, { ...input, ...place });
     // Other errors are about the page that came after it.
     if (error === "invalid_node_type" || error === "node_not_found") {
       return yield* Effect.fail(
         new ActionImpossible(`This is not possible with element ${element} (${role}).`),
       );
     }
+  });
+
+  const readAfter = Effect.fnUntraced(function* () {
+    const before = shown;
+    const page = yield* read;
+    const used: UsedPage = { ...page, hasChanged: shown !== before };
+    return used;
   });
 
   return {
@@ -277,7 +394,7 @@ const startBrowser = Effect.fnUntraced(function* (start: StartVm) {
       if (error !== null && error !== "http_error") {
         return yield* Effect.fail(new PageUnreadable(explain(text)));
       }
-      const page = yield* look;
+      const page = yield* read;
       return page.text
         ? page
         : yield* Effect.fail(new PageUnreadable("The page opened, but shows no text."));
@@ -287,17 +404,17 @@ const startBrowser = Effect.fnUntraced(function* (start: StartVm) {
     click: Effect.fnUntraced(function* (target: Target) {
       yield* check(target);
       yield* act("click", target, {});
-      return yield* look;
+      return yield* readAfter();
     }),
     fill: Effect.fnUntraced(function* (fields: readonly Field[]) {
       yield* Effect.forEach(fields, ({ target }) => check(target));
       yield* Effect.forEach(fields, ({ target, value }) => act("fill", target, { value }));
-      return yield* look;
+      return yield* read;
     }),
     press: Effect.fnUntraced(function* (target: Target, key: Key) {
       yield* check(target);
       yield* act("press", target, { key });
-      return yield* look;
+      return yield* readAfter();
     }),
   };
 });
@@ -311,14 +428,14 @@ export class Browsers extends Context.Service<
   {
     /** Waits a while when the browsers of other work take all places. */
     readonly open: (key: string, address: string) => Effect.Effect<BrowserPage, Failure>;
-    /** The page as it is now, for what came later. */
+    /** The page once it differs from what was given last, or as it is after a while. */
     readonly look: (key: string) => Effect.Effect<BrowserPage, Failure>;
     /** What a number is now. Changes nothing. */
     readonly inspect: (key: string, element: number) => Effect.Effect<Target, Failure>;
     readonly click: (
       key: string,
       target: Target,
-    ) => Effect.Effect<BrowserPage, Failure | ActionImpossible>;
+    ) => Effect.Effect<UsedPage, Failure | ActionImpossible>;
     /** Fills nothing when one of the elements changed. */
     readonly fill: (
       key: string,
@@ -328,7 +445,7 @@ export class Browsers extends Context.Service<
       key: string,
       target: Target,
       name: Key,
-    ) => Effect.Effect<BrowserPage, Failure | ActionImpossible>;
+    ) => Effect.Effect<UsedPage, Failure | ActionImpossible>;
     /** For work that is done, so that other work need not wait until this browser was idle. */
     readonly close: (key: string) => Effect.Effect<void>;
   }
