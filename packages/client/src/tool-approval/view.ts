@@ -13,7 +13,6 @@ import {
   type ApprovalStep,
   callsTool,
   describeDefinition,
-  describeOutsideSteps,
   describeStart,
   type KnownServer,
   tableOf,
@@ -202,18 +201,25 @@ function compareValue(name: string, before: string | undefined, after: string | 
   ];
 }
 
+/** The steps are folded, so this tells what they do to others. */
+const warnOfOutside = (steps: readonly ApprovalStep[]) =>
+  steps.flatMap(({ isOutside, change, title }) =>
+    isOutside && change !== "removed" ? [title] : [],
+  );
+
 function describeCreation(
   { description, enabled, definition }: CreateAutomationToolInput,
   servers: readonly KnownServer[],
 ) {
+  const steps = describeDefinition(definition, servers);
   return {
     summary: [
       "Runs by itself ",
       ...describeStart(definition),
       enabled ? ", without asking again." : ", once you turn it on.",
     ],
-    warnings: describeOutsideSteps(definition, servers),
-    steps: describeDefinition(definition, servers),
+    warnings: warnOfOutside(steps),
+    steps,
     hasFoldedSteps: true,
     blocks: description
       ? [{ type: "long" as const, title: null, text: description, isCode: false, isWhole: true }]
@@ -272,6 +278,16 @@ function describeSavedApp(
 
 type Update = Extract<ToolApprovalDetails, { kind: "update_automation" }>["input"];
 
+/** Names which part changes, because the steps are folded. */
+function summarizeSteps(steps: readonly ApprovalStep[]): string {
+  const changesStart = steps.some(({ number }) => number === null);
+  const changesActions = steps.some(({ number }) => number !== null);
+  if (changesStart) {
+    return `Changes when it runs${changesActions ? " and what it does" : ""}. `;
+  }
+  return changesActions ? "Changes what it does. " : "";
+}
+
 function describeUpdate(
   { name, description, enabled, definition }: Update,
   current: AutomationRecord | null,
@@ -294,14 +310,23 @@ function describeUpdate(
     current && definition
       ? compareSteps(describeDefinition(current.definition, servers), after)
       : after;
+  const details = {
+    warnings: warnOfOutside(steps),
+    steps,
+    hasFoldedSteps: steps.length > 0,
+    blocks,
+  };
   if (!current) {
-    return { summary: [], steps, blocks };
+    return { ...details, summary: [] };
   }
   const hasChanges = steps.length > 0 || blocks.length > 0;
   return {
-    summary: [hasChanges ? "Everything else stays the same." : "This changes nothing."],
-    steps,
-    blocks,
+    ...details,
+    summary: [
+      hasChanges
+        ? `${summarizeSteps(steps)}Everything else stays the same.`
+        : "This changes nothing.",
+    ],
   };
 }
 

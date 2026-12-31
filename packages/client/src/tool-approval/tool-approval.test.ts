@@ -468,6 +468,38 @@ it("keeps the warning of a webhook that changes, and shows steps that come and g
   ]);
 });
 
+const sumUp = (input: object, current: unknown[]) => {
+  const { summary, warnings, hasFoldedSteps } = view(
+    "update_automation",
+    { id: 12, ...input },
+    record(current),
+  );
+  return [write(summary), warnings.map((warning) => write(warning)), hasFoldedSteps];
+};
+
+it("sums up a change, and names each step in it that sends data to others", () => {
+  const trigger = { type: "row.deleted", entity: "email" };
+  const steps = [agent, webhook];
+  const rest = "Everything else stays the same.";
+
+  expect(sumUp({ definition: { ...definition, steps } }, [agent])).toStrictEqual([
+    `Changes what it does. ${rest}`,
+    ["Send data to [hooks.example.com]"],
+    true,
+  ]);
+  expect(sumUp({ definition: { ...definition, steps: [agent] } }, steps)).toStrictEqual([
+    `Changes what it does. ${rest}`,
+    [],
+    true,
+  ]);
+  expect(sumUp({ definition: { ...definition, trigger, steps } }, steps)).toStrictEqual([
+    `Changes when it runs. ${rest}`,
+    [],
+    true,
+  ]);
+  expect(sumUp({ enabled: false }, steps)).toStrictEqual([rest, [], false]);
+});
+
 it("shows all steps when they change places", () => {
   const lines = update([insert, agent], [agent, insert]);
 
