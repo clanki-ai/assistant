@@ -7,6 +7,11 @@ import {
   switchAutomaticUpdates,
 } from "@clanki/client/data/account";
 import { lookForAppUpdateQuery } from "@clanki/client/data/desktop";
+import {
+  ERROR_REPORTS_DESCRIPTION,
+  errorReportsQuery,
+  switchErrorReports,
+} from "@clanki/client/data/error-reports";
 import { describeDiskSpace } from "@clanki/client/disk-space";
 import { useMutation, useQuery } from "@clanki/client/react";
 import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
@@ -53,6 +58,7 @@ export function AboutSection() {
     >
       {session.kind === "browser" ? null : <Versions server={server} app={app} />}
       <DiskSpace />
+      <ErrorReports />
       <Item>
         <ItemContent>
           <ItemTitle>Open source licenses</ItemTitle>
@@ -83,6 +89,27 @@ function DiskSpace() {
       </ItemContent>
     </Item>
   ) : null;
+}
+
+function ErrorReports() {
+  const { data: reports, error } = useQuery(errorReportsQuery());
+  const choose = useMutation(switchErrorReports);
+  // Whoever built this Clanki collects none.
+  if (error === null && !reports?.dsn) {
+    return null;
+  }
+  return (
+    <SwitchItem
+      title="Send error reports"
+      description={ERROR_REPORTS_DESCRIPTION}
+      isOn={reports ? (reports.isOn ?? false) : undefined}
+      isChanging={choose.isPending}
+      onChange={(isOn) => choose.run(isOn)}
+    >
+      <ErrorAlert title="Could not load this setting" error={error} />
+      <ErrorAlert title="Could not change error reports" error={choose.error} />
+    </SwitchItem>
+  );
 }
 
 /** Of the server, and in the desktop app also of that. */

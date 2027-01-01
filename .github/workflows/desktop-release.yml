@@ -68,6 +68,11 @@ jobs:
       - name: Build, sign and notarize
         env:
           CLANKI_VERSION: ${{ env.TAG }}
+          # For the sourcemaps of its web app. The server has the address for reports.
+          SENTRY_RELEASE: ${{ env.TAG }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           # The default of 7 takes more than twice as long, for files that are 0.6% smaller.
           ELECTRON_BUILDER_COMPRESSION_LEVEL: 5
           CSC_LINK: ${{ secrets.CSC_LINK }}

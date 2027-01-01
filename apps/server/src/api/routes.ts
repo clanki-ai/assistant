@@ -61,6 +61,7 @@ import { spaceInviteRoute } from "./routes/spaces/$id/members/$memberId/invite.t
 import { spaceTableRoute } from "./routes/spaces/$id/tables/$entity.ts";
 import { tailscaleRoute } from "./routes/tailscale.ts";
 import { threadRoute } from "./routes/thread.ts";
+import { errorReportsRoute } from "./routes/error-reports.ts";
 import { timeZoneChoicesRoute, timeZoneRoute } from "./routes/time-zone.ts";
 import type { ApiRoute } from "./route.ts";
 
@@ -129,6 +130,7 @@ export const routes: ApiRoute[] = [
   inviteNeedRoute,
   tailscaleRoute,
   threadRoute,
+  errorReportsRoute,
   timeZoneRoute,
   timeZoneChoicesRoute,
 ];

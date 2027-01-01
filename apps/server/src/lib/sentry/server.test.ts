@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { homedir } from "node:os";
 import { inspect } from "node:util";
 import { gunzipSync } from "node:zlib";
 
@@ -10,8 +12,14 @@ import { drizzle } from "drizzle-orm/libsql/node";
 import * as Schema from "effect/Schema";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { setUpTestHome } from "#/test/home.ts";
+
 import { captureUnexpectedError } from "./capture.ts";
 import { flushServerSentry, initServerSentry } from "./server.ts";
+
+const { settingsFile } = setUpTestHome();
+const allow = (errorReports: boolean) =>
+  writeFileSync(settingsFile, JSON.stringify({ errorReports }));
 
 let received: string;
 let sentry: Server;
@@ -38,6 +46,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  allow(true);
   received = "";
   vi.spyOn(console, "error").mockImplementation((...parts: unknown[]) => {
     received += inspect(parts);
@@ -69,7 +78,7 @@ it("reports an error without what came with the request or was logged", async ()
   await flushServerSentry();
 
   expect(received).toContain("it failed");
-  expect(received).toContain('/api/x"');
+  expect(received).toContain('"url":"/api/x"');
   expect(received).not.toMatch(/in-(?:the|a)-/);
 });
 
@@ -104,4 +113,32 @@ it("reports and logs a failed statement without its values", async () => {
   expect(received).toContain("INSERT INTO missing");
   expect(received).toContain("no such table");
   expect(received).not.toContain(value);
+});
+
+it("sends nothing unless the owner allows it, from one moment to the next", async () => {
+  // Without what it logs.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // Not written out, because a report quotes the lines around an error.
+  const refused = randomUUID();
+  allow(false);
+  captureUnexpectedError(new Error(refused));
+  await flushServerSentry();
+  expect(received).toBe("");
+
+  allow(true);
+  captureUnexpectedError(new Error("while it is on"));
+  await flushServerSentry();
+  expect(received).toContain("while it is on");
+  expect(received).not.toContain(refused);
+});
+
+it("reports no path of the home folder", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const error = new Error(`No file ${homedir()}/notes.txt`);
+  error.stack = `Error: ${error.message}\n    at read (${homedir()}/clanki/read.js:1:1)`;
+  captureUnexpectedError(error);
+  await flushServerSentry();
+  expect(received).toContain("~/notes.txt");
+  expect(received).toContain("~/clanki/read.js");
+  expect(received).not.toContain(homedir());
 });

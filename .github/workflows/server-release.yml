@@ -7,6 +7,9 @@ on:
       tag:
         type: string
         required: true
+    secrets:
+      SENTRY_AUTH_TOKEN:
+        required: false
   # To build again for a release that is already out, or to try a branch on every system.
   workflow_dispatch:
     inputs:
@@ -49,9 +52,16 @@ jobs:
       # of GitHub take longer to unpack and save it than to download the packages.
       - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile
+      # Without these variables in the repository, such as in a fork, the release reports no errors.
       - run: pnpm server:archive
         env:
           CLANKI_VERSION: ${{ env.TAG }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SENTRY_RELEASE: ${{ env.TAG }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          # Uploads the sourcemaps of the web app, only for a release.
+          SENTRY_AUTH_TOKEN: ${{ inputs.tag && secrets.SENTRY_AUTH_TOKEN }}
       - if: runner.os == 'Linux'
         run: sudo loginctl enable-linger "$USER"
       - run: pnpm --filter @clanki/launcher smoke

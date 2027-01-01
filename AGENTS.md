@@ -130,6 +130,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   `apps/server/node_modules/effect/AGENTS.md` over what you remember: version 4 renamed a lot.
 - An error that becomes a response extends `AppError`, which is never reported. One that must be
   reported extends `Error`. A failed query is a defect.
+- Errors leave the server only through `lib/sentry/server.ts` and `lib/error-reports.ts`, while the owner
+  allows it. Never add recordings, traces or logs: the owner agreed to error reports.
 - A check that protects something fails, instead of answering false. Never catch or ignore that.
 - The layer of a service must not begin work: it is built before `startRuntime()` has cleaned up after
   the previous run.

@@ -426,26 +426,29 @@ function watchRequests(page: Page) {
     );
 }
 
-async function checkReports(page: Page, reports: string[]) {
+async function checkReports(page: Page, origin: string, reports: string[]) {
+  assert.equal(reports.length, 0, "something was sent before the owner allowed it");
+  const choice = { headers: { origin }, data: { isOn: true } };
+  assert.ok((await page.request.put("/api/error-reports", choice)).ok());
   await page.goto("/data?settings=providers");
   await page.getByRole("group", { name: "Grok" }).waitFor();
+  // There once the page reports errors.
+  await page.getByRole("button", { name: "Report issue", includeHidden: true }).waitFor();
   const isReported = (text: string) => reports.some((report) => report.includes(text));
-  // The page itself, so that the recording is about this request.
   await page.evaluate(`fetch("/api/ai-provider/grok/sign-in-code?in-the-query", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code: "typed-in-secret" }),
   }).then(() => setTimeout(() => { throw new Error("smoke error"); }))`);
   const deadline = Date.now() + STEP_TIMEOUT_MS;
-  while (!isReported("smoke error") || !isReported("resource.fetch")) {
-    assert.ok(Date.now() < deadline, "no recording arrived");
+  while (!isReported("smoke error")) {
+    assert.ok(Date.now() < deadline, "no report arrived");
     await sleep(100);
   }
-  assert.ok(isReported("sign-in-code"), "the recording does not mention the request");
+  assert.ok(isReported("sign-in-code"), "the report does not mention the request");
   assert.ok(!isReported("in-the-query"), "a report has the query of the request");
-  assert.ok(isReported('"href":"http'), "the recording does not have the address of the page");
   assert.ok(!isReported("settings=providers"), "a report has the query of the page");
-  assert.ok(!isReported("typed-in-secret"), "the recording has the body of the request");
+  assert.ok(!isReported("typed-in-secret"), "a report has the body of the request");
 }
 
 async function smoke(mode: Mode) {
@@ -466,8 +469,7 @@ async function smoke(mode: Mode) {
   const server = run([mode], {
     PORT: String(port),
     CLANKI_HOME: join(home, mode),
-    // The browser gets this at build time, so only the development server passes it on.
-    ...(mode === "dev" ? { VITE_SENTRY_DSN: listener.dsn } : {}),
+    SENTRY_DSN: listener.dsn,
   });
   const problems: string[] = [];
   const browser = await chromium.launch({ channel: "chrome" });
@@ -487,11 +489,10 @@ async function smoke(mode: Mode) {
     const serverPid = getProcessTree(server.child).at(-1);
     assert.ok(serverPid !== undefined);
     await tryApp(page, origin, mode, problems, () => createLink(mode));
-    if (mode === "dev") {
-      await step("an error report has no bodies or queries of requests", () =>
-        checkReports(page, listener.reports),
-      );
-    }
+    await step(
+      "an error report waits for permission, and has no bodies or queries of requests",
+      () => checkReports(page, origin, listener.reports),
+    );
     await (mode === "dev"
       ? step("the server stops when asked", () => stop(server.child))
       : step("the server keeps its port until it has stopped", () =>
