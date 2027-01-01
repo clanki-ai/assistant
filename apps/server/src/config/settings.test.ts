@@ -14,6 +14,7 @@ const readFile = (): unknown => JSON.parse(readFileSync(settingsFile, "utf8"));
 const DEFAULTS = {
   ai: { chat: null },
   timeZone: null,
+  errorReports: null,
   tailscale: { isOn: null },
   updates: { isAutomatic: null },
 };
@@ -24,6 +25,7 @@ it("has defaults without a file, and writes only what differs from them", async 
   const changed = {
     ai: { chat: { provider: "claude" as const, model: null } },
     timeZone: "Asia/Tokyo",
+    errorReports: false,
     tailscale: { isOn: null },
     updates: { isAutomatic: false },
   };
@@ -31,6 +33,7 @@ it("has defaults without a file, and writes only what differs from them", async 
   expect(readFile()).toStrictEqual({
     ai: { chat: { provider: "claude" } },
     timeZone: "Asia/Tokyo",
+    errorReports: false,
     updates: { isAutomatic: false },
   });
   expect(await load()).toStrictEqual(changed);

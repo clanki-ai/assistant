@@ -31,6 +31,7 @@ export const topics = {
   notes: "notes",
   aiSettings: "ai-settings",
   timeZone: "time-zone",
+  errorReports: "error-reports",
   /** Which devices have access. */
   devices: "devices",
   /** Whether Connect is on, and what this server knows of the relay. */

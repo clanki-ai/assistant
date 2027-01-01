@@ -35,6 +35,8 @@ const settingsSchema = Schema.Struct({
   ),
   /** For all of Clanki. Null follows the computer that it runs on. */
   timeZone: withDefault(Schema.NullOr(timeZoneNameSchema), null),
+  /** Whether errors go to whoever built this Clanki. Null until the owner chose, and means no. */
+  errorReports: withDefault(Schema.NullOr(Schema.Boolean), null),
   tailscale: withDefault(
     Schema.Struct({
       /** Whether phones reach this computer over Tailscale. Null means no. */
@@ -106,6 +108,9 @@ function saveSettings(settings: Settings): void {
 
 /** From the file each time, which the owner can edit. A file that is damaged is a defect. */
 export const loadSettings = Effect.sync(readSettings);
+
+/** For Sentry, which cannot wait for an effect. */
+export const mayReportErrors = () => readSettings().errorReports === true;
 
 /** In one go, so that two changes cannot undo each other. */
 export const updateSettings = (change: (settings: Settings) => Settings) =>

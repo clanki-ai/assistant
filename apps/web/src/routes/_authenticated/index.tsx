@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 
 import { aiSettingsQuery } from "@clanki/client/data/ai-provider";
 import { threadQuery } from "@clanki/client/data/chats";
+import { errorReportsQuery } from "@clanki/client/data/error-reports";
 import { useQuery } from "@clanki/client/react";
+import { AskForErrorReports } from "#/components/chat/AskForErrorReports.tsx";
 import { Chat } from "#/components/chat/Chat.tsx";
 import { ConnectAi } from "#/components/chat/ConnectAi.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -16,6 +18,7 @@ const CONNECTED_KEY = "ai-connected";
 function HomePage() {
   const { data: thread, error } = useQuery(threadQuery());
   const { data: settings } = useQuery(aiSettingsQuery());
+  const { data: reports, error: reportsError } = useQuery(errorReportsQuery());
   /** Whether an AI has answered. Stays false while the user connects one, until they go to the chat. */
   const [isConnected, setIsConnected] = useState(
     () => window.localStorage.getItem(CONNECTED_KEY) !== null,
@@ -41,8 +44,15 @@ function HomePage() {
       </Page>
     );
   }
-  return thread === null && !isConnected ? (
-    <ConnectAi onEnd={() => setIsConnected(true)} />
+  if (thread === null && !isConnected) {
+    return <ConnectAi onEnd={() => setIsConnected(true)} />;
+  }
+  // Or the chat would show for a moment before the question.
+  if (reports === undefined && reportsError === null) {
+    return <Page>{null}</Page>;
+  }
+  return reports?.isOn === null && reports.dsn !== null ? (
+    <AskForErrorReports />
   ) : (
     <Chat chatId={thread?.id} />
   );

@@ -10,6 +10,8 @@ import { listen } from "./listen.ts";
 if (existsSync(".env")) {
   process.loadEnvFile(".env");
 }
+// Of whoever built it. What the owner has in `.env` wins.
+process.loadEnvFile(join(import.meta.dirname, "../release.env"));
 process.env.NODE_ENV ??= "production";
 
 await listen({

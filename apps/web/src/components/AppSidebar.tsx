@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { chatQuery, chatTasksQuery, threadQuery } from "@clanki/client/data/chats";
+import { errorReportsQuery } from "@clanki/client/data/error-reports";
 import { getFaceState } from "@clanki/client/face";
 import { useQuery } from "@clanki/client/react";
 import { getActivity } from "@clanki/client/tasks";
@@ -53,6 +54,7 @@ export function AppSidebar() {
   const { session } = route.useRouteContext();
   const { setOpenMobile } = useSidebar();
   const { data: thread } = useQuery(threadQuery());
+  const { data: reports } = useQuery(errorReportsQuery());
   // The chat says so when these did not load.
   const { data: tasks } = useQuery(thread ? chatTasksQuery(thread.id) : null);
   const activity = getActivity(thread, tasks ?? []);
@@ -178,7 +180,7 @@ export function AppSidebar() {
             </SidebarMenuItem>
           </SidebarMenu>
         </nav>
-        {import.meta.env.VITE_SENTRY_DSN ? (
+        {reports?.isOn && reports.dsn !== null ? (
           <SidebarMenuButton
             aria-label="Report issue"
             title="Report issue"

@@ -38,6 +38,10 @@ with the launchers of older versions**:
 your home folder, so set `HOME` and `CLANKI_HOME` to temporary folders. The service itself always
 belongs to your user.
 
+Error reports go to the project in Sentry of whoever builds the release, which is in the variables
+`SENTRY_DSN`, `SENTRY_ORG` and `SENTRY_PROJECT` of the repository on GitHub, and the secret
+`SENTRY_AUTH_TOKEN` for sourcemaps. Without them, a release reports nothing and does not ask its users.
+
 Publishing a release on GitHub starts "Server release", which builds and tries the archive on every
 system and adds them to the release. When that fails, run it again from the Actions tab with the tag.
 A pull request tries only Linux x64. After a change to `service-files.ts` or anything else that differs

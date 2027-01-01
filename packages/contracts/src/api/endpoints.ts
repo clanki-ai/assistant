@@ -63,6 +63,11 @@ import {
 } from "./devices.ts";
 import { diskSpaceSchema } from "./disk-space.ts";
 import {
+  errorReportSchema,
+  errorReportsSchema,
+  switchErrorReportsSchema,
+} from "./error-reports.ts";
+import {
   aiProblemSchema,
   aiSettingsSchema,
   chooseModelSchema,
@@ -98,6 +103,12 @@ export const timeZoneApi = defineApi("/api/time-zone", {
 /** The names that the server knows, which only change with its version of Node. */
 export const timeZoneChoicesApi = defineApi("/api/time-zone/choices", {
   GET: readEndpoint({ data: Schema.Array(Schema.String), topics: "none" }),
+});
+export const errorReportsApi = defineApi("/api/error-reports", {
+  GET: readEndpoint({ data: errorReportsSchema, topics: () => [topics.errorReports] }),
+  PUT: endpoint({ body: switchErrorReportsSchema, data: errorReportsSchema }),
+  /** An error of the web app, which the server passes on. */
+  POST: endpoint({ body: errorReportSchema, data: Schema.Null }),
 });
 /** Of the vendor. */
 export const modelsApi = defineApi("/api/ai-provider/$provider/models", {

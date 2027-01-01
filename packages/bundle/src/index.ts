@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { build } from "vite-plus/pack";
@@ -61,14 +61,21 @@ export function bundle(
   });
 }
 
-export function buildWeb(folder: string): Promise<void> {
-  return run(
+export async function buildWeb(folder: string): Promise<void> {
+  await run(
     "pnpm",
     ["--filter", "@clanki/web", "exec", "vp", "build", "--outDir", folder],
     repository,
-    // Blank settings win over the ones in `.env`: users must not report to whoever built this.
-    { VITE_SENTRY_DSN: "", SENTRY_AUTH_TOKEN: "" },
+    // Blank settings win over the ones in `.env`, which are not for a release.
+    {
+      VITE_SENTRY_RELEASE: process.env.SENTRY_RELEASE ?? "",
+      SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN ?? "",
+    },
   );
+  // Sentry has them by now, and nobody else needs them.
+  for (const map of globSync("**/*.map", { cwd: folder })) {
+    rmSync(join(folder, map));
+  }
 }
 
 /** With its command `clanki`, the web app and what it needs from the registry, for this platform. */
@@ -92,6 +99,12 @@ export async function buildServer(folder: string): Promise<void> {
   ]);
   // `@clanki/db/startup` looks for them next to the folder of the bundle.
   cpSync(join(repository, "packages/db/drizzle"), join(folder, "drizzle"), { recursive: true });
+  // `bin/installed.ts` reads it. Whoever builds a release decides where its errors go, if anywhere.
+  const { SENTRY_DSN = "", SENTRY_RELEASE = "" } = process.env;
+  writeFileSync(
+    join(folder, "release.env"),
+    `SENTRY_DSN=${SENTRY_DSN}\nSENTRY_RELEASE=${SENTRY_RELEASE}\n`,
+  );
   writeManifest(folder, {
     private: true,
     type: "module",
