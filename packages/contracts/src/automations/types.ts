@@ -119,6 +119,12 @@ const runAgentStepSchema = Schema.Struct({
         'Which of the user\'s data goes into the prompt: values by their path in the trigger or earlier steps, or the row of an entity. Give only the fields that the prompt needs, never the full trigger row by default. Example: [{ "source": "path", "path": "trigger.row", "fields": ["title", "notes"] }, { "source": "entity_row", "entity": "shop", "rowId": "{{trigger.row.shop_id}}", "fields": ["name"] }]',
     }),
   ),
+  tables: Schema.optionalKey(
+    Schema.Array(identifierSchema).check(Schema.isMinLength(1)).annotate({
+      description:
+        "The names of the entities whose rows the AI may look up with SQL before it answers, such as the events of a calendar to see whether an appointment is in there already. It can read everything in them, and nothing else. The user approves them, so give only those that the prompt needs, and none when context has all. Say in the prompt what to look for. The runs of such an automation come one after another.",
+    }),
+  ),
   outputSchema: jsonRecordSchema.pipe(
     Schema.annotateEncoded({
       description:
@@ -127,7 +133,7 @@ const runAgentStepSchema = Schema.Struct({
   ),
 }).annotate({
   description:
-    "Has an LLM read, sort or write something. It knows the current date and time, and sees dates in the time zone of the user, so put no date arithmetic in the prompt. It uses the model of this chat, and only the user can pick another, on the page of the automation.",
+    "Has an LLM read, sort or write something. It sees only what context gives, and can look up rows only in tables. It changes nothing itself: later steps do that with its answer. It knows the current date and time, and sees dates in the time zone of the user, so put no date arithmetic in the prompt. It uses the model of this chat, and only the user can pick another, on the page of the automation.",
 });
 
 /** Its report goes to the thread, so later steps get nothing of it. */

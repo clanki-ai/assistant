@@ -172,6 +172,21 @@ it("names the server of a tool from what is connected, and shows all of the inpu
   ]);
 });
 
+const printSteps = (...steps: unknown[]) =>
+  print(view("create_automation", { name: "Look", definition: { ...definition, steps } }));
+
+it("shows which tables a step can look in, and who may get what it finds there", () => {
+  const look = { ...agent, tables: ["icloud_event", "parcel"] };
+  const reads = "Can look up everything in [table Icloud event], [table Parcel]";
+
+  const sent = printSteps(look, insert, webhook);
+  expect(sent).toContain(reads);
+  expect(sent).toContain("! What it finds there can be in what step 3 sends.");
+  const inside = printSteps(webhook, look, insert);
+  expect(inside).toContain(reads);
+  expect(inside.join("\n")).not.toContain("What it finds there");
+});
+
 it("shows the whole brief of a task that an automation starts", () => {
   const trigger = { type: "schedule", cron: "0 8 * * *", timeZone: "Europe/Amsterdam" };
   const brief = `Read my mail since {{trigger.previousAt}}.\n${"Look well.\n".repeat(50)}The end.`;

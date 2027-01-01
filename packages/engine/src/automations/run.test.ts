@@ -12,6 +12,8 @@ import { assert, afterEach, beforeEach, describe, vi } from "vite-plus/test";
 import { AiPermanentError, isAppError } from "@clanki/contracts/errors";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
+import { jobs } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
 import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { insertRows, listRows } from "@clanki/ontology/rows";
@@ -100,6 +102,15 @@ function webhookStep(key: string): AutomationStep {
   return { key, type: "webhook", method: "POST", url: `${webhookOrigin}/${key}` };
 }
 
+const lookIn = (tables: string[]): AutomationStep => ({
+  key: "look",
+  type: "run_agent",
+  prompt: "Is it new?",
+  context: [],
+  tables,
+  outputSchema: { type: "object", properties: { is_new: { type: "boolean" } } },
+});
+
 describe("executeAutomationRun", () => {
   it.effect("continues after the last finished step when a run is retried", () =>
     Effect.gen(function* () {
@@ -117,6 +128,25 @@ describe("executeAutomationRun", () => {
 
       expect(hits).toStrictEqual(["/first", "/second", "/second"]);
       expect(yield* loadRun).toMatchObject({ status: "success", error: null });
+    }).pipe(Effect.provide(testServices)),
+  );
+
+  it.effect("lets the AI look only in the tables of its step, one run after another", () =>
+    Effect.gen(function* () {
+      expect((yield* Effect.flip(triggerRun([lookIn(["copy", "nothing"])]))).message).toBe(
+        'Table "nothing" not found',
+      );
+      generate.mockReturnValueOnce(Effect.succeed({ is_new: true }));
+
+      const { execute } = yield* triggerRun([lookIn(["copy"])]);
+      yield* execute;
+
+      expect(generate).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ tables: ["copy"] }),
+      );
+      const saved = yield* query((db) => db.select({ queue: jobs.queue }).from(jobs));
+      expect(saved).toHaveLength(1);
+      expect(saved[0]?.queue).toMatch(/^automation-run:\d+$/);
     }).pipe(Effect.provide(testServices)),
   );
 

@@ -288,6 +288,39 @@ function describeContext(item: AgentContextItem, scope: Scope): ApprovalBlock {
   };
 }
 
+/** Whether others can get what an earlier step answered. */
+const sendsAnswers = (step: AutomationStep) =>
+  step.type === "webhook" ||
+  (step.type === "call_tool" &&
+    // The calendar is of the user, and no answer of a step can be in the address of a page.
+    step.serverId !== ICLOUD_SERVICE.id &&
+    step.serverId !== BROWSER_SERVICE.id);
+
+function describeLookups(
+  tables: readonly string[],
+  index: number,
+  { steps }: Scope,
+): ApprovalBlock[] {
+  const receiver = steps.findIndex((step, other) => other > index && sendsAnswers(step));
+  return [
+    {
+      type: "text",
+      text: [
+        "Can look up everything in ",
+        ...tables.flatMap((table, place) => [...(place > 0 ? [", "] : []), tableOf(table)]),
+      ],
+    },
+    ...(receiver === -1
+      ? []
+      : [
+          {
+            type: "warning" as const,
+            text: [`What it finds there can be in what step ${receiver + 1} sends.`],
+          },
+        ]),
+  ];
+}
+
 /** For a text that is shown as it is, and not in words. */
 const describeTemplates = (text: string, scope: Scope) =>
   [...new Set(text.match(TEMPLATE))].map((template) => ({
@@ -398,6 +431,7 @@ function describeStep(
         title: ["Ask the AI"],
         blocks: [
           ...step.context.map((item) => describeContext(item, scope)),
+          ...(step.tables ? describeLookups(step.tables, index, scope) : []),
           { type: "long", title: "Instructions", text: step.prompt, isCode: false },
           describeOutput(step.outputSchema),
         ],

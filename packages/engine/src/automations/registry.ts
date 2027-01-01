@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
+import { requireEntityByName } from "@clanki/ontology/entities";
 import { getEntityColumns } from "@clanki/ontology/introspect";
 import { checkColumnsUnmanaged, checkRowsUnmanaged } from "@clanki/ontology/rows";
 import { automations } from "@clanki/db/schema";
@@ -72,7 +73,12 @@ export const listAutomationsWithColumn = Effect.fnUntraced(function* (
   const mention = new RegExp(String.raw`(?<![a-z0-9_])${column}(?![a-z0-9_])`, "u");
   const using = (yield* listAutomations(userId)).filter(({ definition }) => {
     const text = JSON.stringify(definition);
-    return text.includes(`"entity":${JSON.stringify(entity)}`) && mention.test(text);
+    const isLookedUp = definition.steps.some(
+      (step) => step.type === "run_agent" && step.tables?.includes(entity),
+    );
+    return (
+      isLookedUp || (text.includes(`"entity":${JSON.stringify(entity)}`) && mention.test(text))
+    );
   });
   return yield* Effect.forEach(using, ({ id, name, definition }) =>
     checkRowFilter(definition).pipe(
@@ -140,6 +146,11 @@ const checkDefinition = Effect.fnUntraced(function* (
   for (const step of definition.steps) {
     // Each run would refuse these too, but then it is too late to tell who writes the automation.
     switch (step.type) {
+      case "run_agent":
+        for (const table of step.tables ?? []) {
+          yield* requireEntityByName(table);
+        }
+        break;
       case "call_tool":
         yield* validateToolInput(step, definition, tools);
         break;

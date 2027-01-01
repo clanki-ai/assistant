@@ -11,7 +11,7 @@ import { z } from "zod";
 
 import type { AiError } from "../errors.ts";
 import type { AgentSession, AiProvider, SessionEvent, UserMessage } from "../types.ts";
-import { MemoryToolCallStore } from "./memory-tool-call-store.ts";
+import { MemoryToolCallStore } from "../memory-tool-call-store.ts";
 import { type PromiseTool, toExecute } from "./promise-tool.ts";
 
 export type ModelStep =
@@ -28,7 +28,7 @@ export type FakeVendor = {
   /** Deletes the vendor's own copy, as its program can do too. */
   loseSession: (dataDirectory: string, id: string) => Promise<void>;
   script: (...steps: ModelStep[]) => void;
-  scriptAnswer: (answer: Record<string, unknown>) => void;
+  scriptAnswer: (answer: Record<string, unknown>, ...before: ModelStep[]) => void;
   received: () => string;
   isConnected: () => boolean;
 };
@@ -395,6 +395,43 @@ export function describeSessions(vendor: FakeVendor): void {
       );
 
       expect(answer).toStrictEqual({ label: "bill" });
+    });
+
+    const generateWithRows = () =>
+      Effect.runPromise(
+        provider.generate({
+          systemPrompt: "Label the mail.",
+          prompt: "Your invoice",
+          schema: z.toJSONSchema(z.object({ label: z.string() })),
+          tools: [
+            {
+              name: "query_rows",
+              description: "Reads rows",
+              inputSchema: z.object({ limit: z.number().default(10) }),
+              needsApproval: false,
+              execute: toExecute(listRows),
+            },
+          ],
+        }),
+      );
+
+    it("looks something up before it answers in the shape of a schema", async () => {
+      vendor.scriptAnswer({ label: "bill" }, call("call-1", "query_rows"));
+
+      expect(await generateWithRows()).toStrictEqual({ label: "bill" });
+
+      expect(listRows).toHaveBeenCalledExactlyOnceWith(
+        { limit: 10 },
+        expect.any(AbortSignal),
+        "call-1",
+      );
+      expect(vendor.received()).toContain("Milk");
+    });
+
+    it("gives no answer in a shape when the model uses a tool that is not ours", async () => {
+      vendor.scriptAnswer({ label: "bill" }, { type: "foreign-call" });
+
+      await expect(generateWithRows()).rejects.toMatchObject({ code: "containment" });
     });
   });
 }

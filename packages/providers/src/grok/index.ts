@@ -19,6 +19,7 @@ import {
   SignInRequired,
   StepLimitReached,
 } from "../errors.ts";
+import { answerOnce } from "../generate.ts";
 import { runUntil } from "../run-until.ts";
 import { createSession, type Turn } from "../session.ts";
 import { reportUnavailable } from "../status.ts";
@@ -226,11 +227,11 @@ function openInstructionsRecord(directory: string) {
   };
 }
 
-export function createGrokProvider(options: GrokOptions): AiProvider {
-  const sessions = join(options.dataDirectory, "grok", "sessions");
+export function createGrokProvider({ dataDirectory, signInDirectory }: GrokOptions): AiProvider {
+  const sessions = join(dataDirectory, "grok", "sessions");
 
   const openCredentials = (sdk: GrokSdk) =>
-    new sdk.FileCredentialStore(join(options.signInDirectory, "auth.json"));
+    new sdk.FileCredentialStore(join(signInDirectory, "auth.json"));
 
   const getCredentials = Effect.fnUntraced(function* (sdk: GrokSdk) {
     const credentials = yield* Effect.promise(async () => openCredentials(sdk).load());
@@ -464,39 +465,32 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
       });
     },
 
-    generate: Effect.fnUntraced(function* ({ systemPrompt, prompt, schema, model }) {
-      const sessionId = randomUUID();
-      const directory = join(options.dataDirectory, "grok", "steps", sessionId);
-      const blocked = yield* Deferred.make<never, AiError>();
-      const work = run({
-        sessionId,
-        directory,
-        message: { text: prompt },
-        systemPrompt,
-        model: (apiKey, sdk) => findModel(apiKey, sdk, model),
-        tools: {},
-        schema,
-        turn: {
-          mustExist: false,
-          block: (error) => {
-            Deferred.doneUnsafe(blocked, Effect.fail(error));
-          },
-          onText: () => {},
-          onReasoning: () => {},
-          onForgot: () => {},
-        },
+    generate: Effect.fnUntraced(function* (options) {
+      const { systemPrompt, schema, model, tools = [], maxSteps } = options;
+      const result = yield* answerOnce("Grok", options, (turn, sessionId) => {
+        const directory = join(dataDirectory, "grok", "steps", sessionId);
+        return run({
+          sessionId,
+          directory,
+          message: turn.message,
+          systemPrompt,
+          model: (apiKey, sdk) => findModel(apiKey, sdk, model),
+          tools: createCustomTools(tools, turn.gate),
+          maxSteps,
+          schema,
+          turn: { ...turn, onWebSearch: undefined },
+        }).pipe(
+          Effect.ensuring(
+            Effect.promise(() => rm(directory, { recursive: true, force: true, maxRetries: 3 })),
+          ),
+        );
       });
-      const { structuredOutput } = yield* runUntil(blocked, work).pipe(
-        Effect.ensuring(
-          Effect.promise(() => rm(directory, { recursive: true, force: true, maxRetries: 3 })),
-        ),
-      );
-      if (structuredOutput === undefined) {
+      if (result?.structuredOutput === undefined) {
         return yield* Effect.fail(
           new ProviderFailed("Grok did not answer in the requested shape."),
         );
       }
-      return structuredOutput;
+      return result.structuredOutput;
     }),
   };
 }
