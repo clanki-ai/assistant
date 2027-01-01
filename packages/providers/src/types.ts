@@ -141,6 +141,10 @@ export type GenerateOptions = {
   /** JSON Schema of an object. */
   schema: Record<string, unknown>;
   model?: string;
+  /** None may need approval, because nobody is there to give it. */
+  tools?: readonly AgentTool[];
+  /** As for a session. */
+  maxSteps?: number;
 };
 
 export type AiProvider = {

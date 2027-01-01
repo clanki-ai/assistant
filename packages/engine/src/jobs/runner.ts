@@ -82,6 +82,8 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
 
   const places = yield* Semaphore.make(CONCURRENCY);
   const running = yield* FiberMap.make<string, unknown, never>();
+  /** By the job that runs in it. */
+  const busyQueues = new Map<string, string>();
   // Made last, so that it stops first.
   const polling = yield* FiberHandle.make();
   const runPolling = yield* FiberHandle.runtime(polling)<Db | R>();
@@ -114,6 +116,7 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
         jobs.id,
         Array.from(running, ([id]) => id),
       ),
+      or(isNull(jobs.queue), notInArray(jobs.queue, [...busyQueues.values()])),
     );
     const due = yield* query((db) =>
       db.select({ id: jobs.id }).from(jobs).where(claimable).orderBy(asc(jobs.runAt)).limit(1),
@@ -238,7 +241,14 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
       yield* Semaphore.release(places, 1);
       return false;
     }
-    const fiber = yield* Effect.forkDetach(runJob(job, handler), { startImmediately: true });
+    if (job.queue !== null) {
+      busyQueues.set(job.id, job.queue);
+    }
+    const work = Effect.ensuring(
+      runJob(job, handler),
+      Effect.sync(() => busyQueues.delete(job.id)),
+    );
+    const fiber = yield* Effect.forkDetach(work, { startImmediately: true });
     // A job that does not end in time keeps its lease, so that nothing else starts it.
     const end = Effect.timeoutOption(Fiber.interrupt(fiber), endLimit);
     yield* FiberMap.run(

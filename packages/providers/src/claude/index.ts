@@ -7,6 +7,7 @@ import { ReadableStream } from "node:stream/web";
 
 import { getSessionMessages, query } from "@anthropic-ai/claude-agent-sdk";
 import type {
+  CanUseTool,
   ModelInfo,
   Options,
   SDKMessage,
@@ -15,7 +16,6 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { z } from "zod";
@@ -30,7 +30,7 @@ import {
   StepLimitReached,
 } from "../errors.ts";
 import type { ProviderSetup, ProviderStatus } from "@clanki/contracts/providers/status";
-import { runUntil } from "../run-until.ts";
+import { answerOnce } from "../generate.ts";
 import { createSession } from "../session.ts";
 import type { Turn } from "../session.ts";
 import { reportUnavailable } from "../status.ts";
@@ -117,6 +117,22 @@ function createToolServer(tools: readonly AgentTool[], turn: Turn) {
 
   return { type: "sdk" as const, name: SERVER_NAME, instance };
 }
+
+/** Only a first check: the gate asks again when our server gets the call. */
+const createPermissionCheck =
+  (turn: Turn, guard: ClaudeGuard): CanUseTool =>
+  async (claudeName, args, { toolUseID }) => {
+    const name = toAppToolName(claudeName);
+    if (name === undefined) {
+      return guard.checkTool(claudeName)
+        ? { behavior: "allow" }
+        : { behavior: "deny", message: "Not available.", interrupt: true };
+    }
+    const answer = await turn.gate.authorize({ id: toolUseID, name, args });
+    return "refused" in answer
+      ? { behavior: "deny", message: answer.refused }
+      : { behavior: "allow" };
+  };
 
 // oxlint-disable-next-line typescript/require-await -- the SDK takes an async iterable
 async function* toPrompt({
@@ -463,6 +479,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
           questions,
           block: turn.block,
         });
+        const checkPermission = createPermissionCheck(turn, guard);
         yield* run({
           message: turn.message,
           guard,
@@ -481,22 +498,10 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
             includePartialMessages: true,
             thinking: { type: "adaptive", display: "summarized" },
             mcpServers: { [SERVER_NAME]: createToolServer(tools, turn) },
-            // Only a first check: the gate asks again when our server gets the call.
-            canUseTool: async (claudeName, args, { toolUseID }) => {
-              if (questions && claudeName === QUESTION_TOOL) {
-                return askThroughClaude(turn, toolUseID, args);
-              }
-              const name = toAppToolName(claudeName);
-              if (name === undefined) {
-                return guard.checkTool(claudeName)
-                  ? { behavior: "allow" }
-                  : { behavior: "deny", message: "Not available.", interrupt: true };
-              }
-              const answer = await turn.gate.authorize({ id: toolUseID, name, args });
-              return "refused" in answer
-                ? { behavior: "deny", message: answer.refused }
-                : { behavior: "allow" };
-            },
+            canUseTool: (claudeName, args, context) =>
+              questions && claudeName === QUESTION_TOOL
+                ? askThroughClaude(turn, context.toolUseID, args)
+                : checkPermission(claudeName, args, context),
           },
         });
       });
@@ -504,32 +509,37 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
       return createSession({ id, vendor: "Claude", options: session, exists, runTurn });
     },
 
-    generate: Effect.fnUntraced(function* ({ systemPrompt, prompt, schema, model }) {
+    generate: Effect.fnUntraced(function* (question) {
+      const { systemPrompt, schema, model, tools = [], maxSteps } = question;
       // Claude Code refuses a schema that names its dialect.
       const { $schema: _, ...plainSchema } = schema;
-      const blocked = yield* Deferred.make<never, AiError>();
-      const guard = new ClaudeGuard({
-        appTools: [],
-        structuredOutput: true,
-        block: (error) => {
-          Deferred.doneUnsafe(blocked, Effect.fail(error));
-        },
+      const result = yield* answerOnce("Claude", question, (turn) => {
+        const guard = new ClaudeGuard({
+          appTools: tools.map(({ name }) => name),
+          structuredOutput: true,
+          block: turn.block,
+        });
+        return Effect.flatMap(prepare(model), (base) =>
+          run({
+            message: turn.message,
+            guard,
+            options: {
+              ...base,
+              systemPrompt,
+              persistSession: false,
+              outputFormat: { type: "json_schema", schema: plainSchema },
+              ...(maxSteps === undefined ? {} : { maxTurns: maxSteps }),
+              ...(tools.length > 0
+                ? {
+                    mcpServers: { [SERVER_NAME]: createToolServer(tools, turn) },
+                    canUseTool: createPermissionCheck(turn, guard),
+                  }
+                : { permissionPrompts: "none" }),
+            },
+          }),
+        );
       });
-      const work = Effect.flatMap(prepare(model), (base) =>
-        run({
-          message: { text: prompt },
-          guard,
-          options: {
-            ...base,
-            systemPrompt,
-            persistSession: false,
-            permissionPrompts: "none",
-            outputFormat: { type: "json_schema", schema: plainSchema },
-          },
-        }),
-      );
-      const result = yield* runUntil(blocked, work);
-      if (result.structured_output === undefined) {
+      if (result?.structured_output === undefined) {
         return yield* Effect.fail(
           new ProviderFailed("Claude did not answer in the requested shape."),
         );

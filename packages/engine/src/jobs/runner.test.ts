@@ -415,3 +415,37 @@ it.effect("takes no job before it is started", () =>
     expect(run).toHaveBeenCalledOnce();
   }).pipe(Effect.provide(Db.layer)),
 );
+
+it.effect("runs the jobs of one queue one after another, next to the others", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW);
+    yield* query((db) =>
+      db.batch([
+        enqueueJob(db, greet, { name: "first" }, { queue: "a" }),
+        enqueueJob(db, greet, { name: "second" }, { queue: "a" }),
+        enqueueJob(db, greet, { name: "other" }, { queue: "b" }),
+        enqueueJob(db, greet, { name: "free" }),
+      ]),
+    );
+    const started: string[] = [];
+    const latch = yield* Latch.make();
+    yield* startRunner({
+      run: ({ name }) =>
+        Effect.suspend(() => {
+          started.push(name);
+          return latch.await;
+        }),
+    });
+
+    yield* passTimeUntil(() => started.length >= 3);
+    // Time in which the second would start as well.
+    yield* TestClock.adjust("5 seconds");
+    yield* storedJobs;
+    expect(started.filter((name) => name === "first" || name === "second")).toHaveLength(1);
+    expect(started).toHaveLength(3);
+
+    yield* latch.open;
+    yield* untilDone;
+    expect(started).toHaveLength(4);
+  }).pipe(Effect.provide(Db.layer)),
+);

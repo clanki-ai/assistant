@@ -159,6 +159,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - The AI only reads rows. Integrations write them, and the automations that the owner approved.
 - Read rows of entities with `listRows()` or `runEntityQuery()`, never on the connection of the server,
   where a slow read stops everything. Only a write may look there for the current state.
+- An AI step of an automation works while nobody looks, on text from outside. It may look up rows only in
+  the `tables` that the owner approved with the step. Give it no tool that can carry data away.
 - The system prompt names no table, because tables and columns explain themselves in their descriptions.
 - The page of an app is not trusted, and may only read. Never give its writer rows or anything else of
   the chat, because text in a mail could then steer code that reads all data.

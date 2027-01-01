@@ -87,6 +87,8 @@ export const jobs = sqliteTable(
       .notNull()
       .default("pending"),
     runAt: int("run_at", { mode: "timestamp_ms" }).notNull(),
+    /** Of the jobs with the same one, only one runs at a time. */
+    queue: text(),
     attempts: int().notNull().default(0),
     lockedBy: text("locked_by"),
     lockedUntil: int("locked_until", { mode: "timestamp_ms" }),

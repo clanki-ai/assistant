@@ -1,12 +1,12 @@
 import * as Effect from "effect/Effect";
 
-import type { ToolCallStore } from "../tool-calls.ts";
+import type { ToolCallStore } from "./tool-calls.ts";
 
 type ToolCallState = Parameters<ToolCallStore["move"]>[1 | 2];
 type ToolCallRecord = Omit<Parameters<ToolCallStore["add"]>[0], "state"> & { state: ToolCallState };
 type ToolCallKey = Parameters<ToolCallStore["move"]>[0];
 
-/** It forgets everything when the process ends. */
+/** For a session that nobody goes on with. */
 export class MemoryToolCallStore implements ToolCallStore {
   readonly calls = new Map<string, ToolCallRecord>();
 

@@ -16,7 +16,7 @@ import {
   inFastTime,
   type ModelStep,
 } from "../testing/session-contract.ts";
-import { MemoryToolCallStore } from "../testing/memory-tool-call-store.ts";
+import { MemoryToolCallStore } from "../memory-tool-call-store.ts";
 import type { SessionOptions } from "../types.ts";
 import { createGrokProvider, selectModel } from "./index.ts";
 import { type BackendRun, startFakeBackend } from "./testing/fake-backend.ts";
@@ -100,11 +100,8 @@ describeSessions({
   script: (...steps) => {
     script = (run) => play(run, steps);
   },
-  scriptAnswer: (answer) => {
-    script = (run) => {
-      run.update({ textDelta: { text: JSON.stringify(answer) } });
-      return Promise.resolve();
-    };
+  scriptAnswer: (answer, ...before) => {
+    script = (run) => play(run, [...before, { type: "text", text: JSON.stringify(answer) }]);
   },
   received: () => JSON.stringify(backend.started.at(-1)?.received),
   isConnected: () => backend.isConnected(),

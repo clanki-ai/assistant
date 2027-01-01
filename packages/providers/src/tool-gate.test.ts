@@ -7,7 +7,7 @@ import { beforeEach, describe, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { type AiError, ToolFailed } from "./errors.ts";
-import { MemoryToolCallStore } from "./testing/memory-tool-call-store.ts";
+import { MemoryToolCallStore } from "./memory-tool-call-store.ts";
 import { type PromiseTool, toExecute } from "./testing/promise-tool.ts";
 import { createToolGate, type ToolGate, type VendorCall } from "./tool-gate.ts";
 import type { AgentTool, SessionEvent } from "./types.ts";

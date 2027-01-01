@@ -234,7 +234,15 @@ export function automationRunStatements(
       db,
       automationRunJob,
       { automationId: automation.id, eventId: event.id },
-      { id: jobId },
+      {
+        id: jobId,
+        // Otherwise two of them can both miss what the other is about to add, and add it twice.
+        queue: automation.definition.steps.some(
+          (step) => step.type === "run_agent" && step.tables !== undefined,
+        )
+          ? `${automationRunJob.name}:${automation.id}`
+          : undefined,
+      },
     ),
   ];
 }

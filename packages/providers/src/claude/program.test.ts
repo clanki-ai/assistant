@@ -9,7 +9,7 @@ import * as Stream from "effect/Stream";
 import { afterEach, beforeEach, describe, vi } from "vite-plus/test";
 
 import { collect, inFastTime } from "../testing/session-contract.ts";
-import { MemoryToolCallStore } from "../testing/memory-tool-call-store.ts";
+import { MemoryToolCallStore } from "../memory-tool-call-store.ts";
 import type { AiProvider } from "../types.ts";
 import { createClaudeProvider } from "./index.ts";
 

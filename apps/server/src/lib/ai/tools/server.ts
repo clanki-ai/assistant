@@ -19,7 +19,6 @@ import {
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { changeColumnType } from "@clanki/ontology/column-type";
 import { createEntity, listEntities, updateEntity } from "@clanki/ontology/entities";
-import { runEntityQuery } from "@clanki/ontology/entity-query";
 import { createLink, listLinks } from "@clanki/ontology/links";
 import {
   type ChangeColumnTypeInput,
@@ -28,10 +27,8 @@ import {
   createLinkSchema,
   updateEntitySchema,
 } from "@clanki/contracts/ontology/types";
-import { appQuerySchema } from "@clanki/contracts/apps/query";
 import { deleteAppSchema, saveAppSchema, setAppIconSchema } from "@clanki/contracts/apps/types";
 import { getTimeZone } from "@clanki/contracts/dates";
-import { AppError } from "@clanki/contracts/errors";
 import { OFFER_SERVER_TOOL, offerServerSchema } from "@clanki/contracts/integrations/mcp";
 import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { removeNoteSchema, saveNoteSchema } from "@clanki/contracts/notes/types";
@@ -45,7 +42,6 @@ import type { Vm } from "@clanki/vm";
 import type { Browsers } from "@clanki/vm/browser";
 import { deleteApp, describeApps, setAppIcon } from "#/lib/apps.ts";
 import { defineTool, type ServerTool } from "#/lib/agent-tools/define.ts";
-import { untilAborted } from "#/lib/agent-tools/until-aborted.ts";
 import { createConnectedTools, describeConnectedTool } from "#/lib/connected-tools/index.ts";
 import { type KnownNotes, removeNote, saveNote } from "#/lib/notes.ts";
 
@@ -53,15 +49,8 @@ import { connectedToolNameSchema, describeServers, offerServer } from "./connect
 import { saveApp } from "../app-writer.ts";
 import { describeAutomationRuns } from "./automation-runs.ts";
 import { createBrowseTools } from "./browse.ts";
+import { queryRowsTool } from "./query-rows.ts";
 import { createReadPageTool } from "./read-page.ts";
-
-class QueryStopped extends AppError {
-  readonly _tag = "QueryStopped";
-
-  constructor() {
-    super("The query was stopped, because the answer was stopped.", "query_stopped", 409);
-  }
-}
 
 /** Vendors take nothing but an object. */
 const noInputSchema = toToolInput(jsonRecordSchema);
@@ -165,22 +154,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
       needsApproval: true,
       run: (input) => createLink(input),
     }),
-    defineTool({
-      name: "query_rows",
-      description: `Read rows of the user's tables with SQL. This changes nothing.
-
-- sql: one SELECT for SQLite, which can join, group and search. params: an array with the value for each ? in it.
-- The table of an entity is named "entity_" and then the name of the entity, such as entity_parcel for parcel. Its columns have the names that list_entities gives, and there is always an id. No other tables exist for it.
-- A boolean is 1 or 0, a date is text such as 2026-12-30, and a datetime is milliseconds since 1970 (UTC). An empty value is null, unless the column is required.
-- A query may take 5 seconds and give 5,000 rows, and a long answer is cut off after about 38,000 characters. So name the columns you need instead of *, leave out long texts such as the body of a mail unless you need them, and filter, group and limit in SQL.`,
-      inputSchema: toToolInput(appQuerySchema),
-      run: (input, turnEnd) =>
-        untilAborted(
-          turnEnd,
-          Effect.map(runEntityQuery(input, "everything"), ({ rows }) => rows),
-          () => new QueryStopped(),
-        ),
-    }),
+    queryRowsTool,
     defineTool({
       name: "list_automations",
       description: "List the names of all automations owned by the signed-in user.",

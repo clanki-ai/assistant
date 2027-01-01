@@ -10,7 +10,7 @@ import { z } from "zod";
 
 import { collect, describeSessions, type ModelStep } from "../testing/session-contract.ts";
 import { type AiError, ToolFailed } from "../errors.ts";
-import { MemoryToolCallStore } from "../testing/memory-tool-call-store.ts";
+import { MemoryToolCallStore } from "../memory-tool-call-store.ts";
 import type { AgentSession, AgentTool, SessionOptions } from "../types.ts";
 import { createClaudeProvider } from "./index.ts";
 import { ClaudeGuard, toClaudeToolName } from "./lockdown.ts";
@@ -93,8 +93,9 @@ describe.skipIf(!claude)("Claude", () => {
     loseSession: (_, id) => deleteSession(id),
     script: (...steps) =>
       api.script(...steps.flatMap((step, index) => toAnswers(step, steps[index + 1]))),
-    scriptAnswer: (input) =>
+    scriptAnswer: (input, ...before) =>
       api.script(
+        ...before.flatMap((step) => toAnswers(step)),
         { type: "tool_use", id: "answer", name: "StructuredOutput", input },
         { type: "text", text: "" },
       ),

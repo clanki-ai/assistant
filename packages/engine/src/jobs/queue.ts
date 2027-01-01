@@ -18,7 +18,7 @@ export function enqueueJob<Payload>(
   db: Database,
   type: JobType<Payload>,
   payload: Payload,
-  options: { id?: string; runAt?: Date } = {},
+  options: { id?: string; runAt?: Date; queue?: string | undefined } = {},
 ) {
   return db
     .insert(jobs)
@@ -27,6 +27,7 @@ export function enqueueJob<Payload>(
       type: type.name,
       payload: JSON.stringify(payload),
       runAt: options.runAt ?? new Date(),
+      queue: options.queue ?? null,
     })
     .onConflictDoNothing();
 }
