@@ -1,0 +1,1 @@
+CREATE INDEX `assistant_tool_calls_state` ON `assistant_tool_calls` (`chat_id`,`state`);

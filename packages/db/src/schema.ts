@@ -534,7 +534,11 @@ export const chatToolCalls = sqliteTable(
       .notNull()
       .$defaultFn(() => new Date()),
   },
-  (table) => [primaryKey({ columns: [table.chatId, table.callId] })],
+  (table) => [
+    primaryKey({ columns: [table.chatId, table.callId] }),
+    // Each answer looks for the few that did not end, among all that the chat ever had.
+    index("assistant_tool_calls_state").on(table.chatId, table.state),
+  ],
 );
 
 /** What the AI knows in every chat. Read and written only by `lib/notes.ts` in `apps/server`. */
