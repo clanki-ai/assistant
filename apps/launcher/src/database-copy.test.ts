@@ -22,6 +22,7 @@ it("puts back the database, without what the new version left next to it", () =>
   writeFileSync(inData("clanki.db"), "new");
   writeFileSync(inData("clanki.db-wal"), "new");
   writeFileSync(inData("clanki.db-shm"), "new");
+  writeFileSync(inData("workflows.db"), "new");
 
   expect(restoreDatabase(home)).toBe(true);
   expect(readFileSync(inData("clanki.db"), "utf8")).toBe("old");

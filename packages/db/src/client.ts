@@ -65,6 +65,8 @@ const SETTINGS = [OVERWRITE_DELETED, "PRAGMA journal_mode = WAL"];
 function replaceBusyConnections(client: Client): Client {
   const execute = client.execute.bind(client);
   const batch = client.batch.bind(client);
+  // oxlint-disable-next-line typescript/no-deprecated -- only one way to call it is, and this turns off all
+  const transaction = client.transaction.bind(client);
   let isNew = true;
   let last: Promise<unknown> = Promise.resolve();
 
@@ -91,9 +93,9 @@ function replaceBusyConnections(client: Client): Client {
   client.execute = (statement: InStatement, args?: InArgs) =>
     run(() => (typeof statement === "string" ? execute(statement, args) : execute(statement)));
   client.batch = (statements, mode) => run(() => batch(statements, mode));
-  // A transaction would keep the connection for longer than one call, where this cannot replace it.
+  // Once it has the lock for writing, nothing later in it can be busy.
   // oxlint-disable-next-line typescript/no-deprecated -- only one way to call it is, and this turns off all
-  client.transaction = () => Promise.reject(new Error("Transactions are off: use `db.batch()`"));
+  client.transaction = () => run(() => transaction("write"));
   return client;
 }
 
@@ -102,14 +104,19 @@ export type OpenDatabaseOptions = {
   migrationsFolder: string;
 };
 
-export async function connectDatabase(file: string) {
+function createPrivateClient(file: string): Client {
   ensurePrivateDatabaseFile(file);
-
-  const created = replaceBusyConnections(
+  return replaceBusyConnections(
     // One connection, because SETTINGS belong to it. Every statement blocks, so more are not faster.
     createClient({ url: pathToFileURL(file).href, timeout: BUSY_TIMEOUT_MS, concurrency: 1 }),
   );
-  const client = withLengthColumns(created);
+}
+
+export async function connectDatabase(file: string) {
+  const client = withLengthColumns(createPrivateClient(file));
+  // While one is open, every other statement fails, because there is only one connection.
+  // oxlint-disable-next-line typescript/no-deprecated -- only one way to call it is, and this turns off all
+  client.transaction = () => Promise.reject(new Error("Transactions are off: use `db.batch()`"));
   try {
     // Applies SETTINGS, so that a database that cannot be used fails here.
     await client.execute("SELECT 1");
@@ -161,6 +168,22 @@ export async function openDatabase({ file, migrationsFolder }: OpenDatabaseOptio
     return db;
   } catch (error) {
     db.$client.close();
+    throw error;
+  }
+}
+
+/**
+ * For a library with tables of its own, protected like the main database. It may use transactions, and
+ * must itself keep other statements out while one is open.
+ */
+export async function openLibraryDatabase(file: string): Promise<Client> {
+  const client = createPrivateClient(file);
+  try {
+    await client.execute("SELECT 1");
+    await eraseDeleted(client);
+    return client;
+  } catch (error) {
+    client.close();
     throw error;
   }
 }

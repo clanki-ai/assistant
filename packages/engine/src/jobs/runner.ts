@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 
 import { and, asc, eq, inArray, isNull, lt, lte, notInArray, or } from "drizzle-orm";
-import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
@@ -15,10 +14,10 @@ import * as Semaphore from "effect/Semaphore";
 
 import type { ReportError } from "@clanki/contracts/errors";
 import { log } from "@clanki/contracts/log";
-import { removeStatementValues } from "@clanki/db/errors";
 import { jobs } from "@clanki/db/schema";
 import { query, type Db } from "@clanki/db/service";
 
+import { isInterrupted, toError } from "../causes.ts";
 import { JobPostponed, NonRetryableJobError, type JobHandler } from "./types.ts";
 
 const CONCURRENCY = 8;
@@ -52,25 +51,11 @@ export class JobRunner extends Context.Service<
     Layer.effect(this, makeJobRunner(options));
 }
 
-// The message is stored and logged, so it must not hold the values of a failed statement.
-function toError(cause: Cause.Cause<unknown>): Error {
-  const thrown = Cause.squash(cause);
-  const error = thrown instanceof Error ? thrown : new Error(String(thrown));
-  removeStatementValues(error);
-  return error;
-}
-
 const retryDelay = (attempts: number) =>
   Math.min(FIRST_RETRY_DELAY_MS * 2 ** (attempts - 1), MAX_RETRY_DELAY_MS);
 
 const inFuture = (ms: number) =>
   Clock.currentTimeMillis.pipe(Effect.map((now) => new Date(now + ms)));
-
-// Not read from the cause of an exit, which can be about a fiber that the work waited for.
-const isInterrupted = Effect.interruptible(Effect.void).pipe(
-  Effect.exit,
-  Effect.map((exit) => Exit.isFailure(exit)),
-);
 
 const makeJobRunner = Effect.fnUntraced(function* <R>({
   handlers,

@@ -104,6 +104,23 @@ export const jobs = sqliteTable(
   (table) => [index("jobs_status_run_at").on(table.status, table.runAt)],
 );
 
+/**
+ * Work that has to start, now or later. Whoever asks for it writes the row in the same batch as the
+ * change that it follows from. The engine in `packages/engine/src/workflows` takes it out once it has it.
+ */
+export const workflowRequests = sqliteTable(
+  "workflow_requests",
+  {
+    workflow: text().notNull(),
+    key: text().notNull(),
+    payload: text().notNull(),
+    /** Of the work with the same one, only one runs at a time. */
+    queue: text(),
+    runAt: int("run_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.workflow, table.key] })],
+);
+
 export const ontologyEntities = sqliteTable("ontology_entities", {
   id: int().primaryKey({ autoIncrement: true }),
   name: text().notNull().unique(),

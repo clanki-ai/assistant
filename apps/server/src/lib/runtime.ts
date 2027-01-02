@@ -9,6 +9,7 @@ import {
 } from "@clanki/db/startup";
 import { Automations } from "@clanki/engine/automations";
 import { JobRunner } from "@clanki/engine/jobs";
+import { Workflows } from "@clanki/engine/workflows";
 import { stopAiRequests } from "#/lib/ai/requests.ts";
 import { cancelAllInstalls } from "#/lib/ai/install.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
@@ -66,6 +67,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   if (holder.clankiHasStarted) {
     // A reload that did not replace the services. The jobs of replaced ones have stopped with them.
     await runEffect(JobRunner.use((runner) => runner.stop(0)));
+    await runEffect(Workflows.use((workflows) => workflows.stop(0)));
   } else {
     await runEffect(deleteUnusedLinks);
     await runEffect(failInterruptedSyncRuns);
@@ -84,6 +86,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
 
   // Last, because the cleanup above would mark the work of a job as interrupted.
   await runEffect(JobRunner.use((runner) => runner.start));
+  await runEffect(Workflows.use((workflows) => workflows.start));
   await runEffect(Automations.use((automations) => automations.start));
   await runEffect(startDeliveringMessages);
   await runEffect(startAutomaticUpdates);
@@ -106,6 +109,7 @@ export async function stopRuntime(): Promise<void> {
   await runEffect(Automations.use((automations) => automations.stop));
   await Promise.all([
     runEffect(JobRunner.use((runner) => runner.stop(STOP_LIMITS.jobs))),
+    runEffect(Workflows.use((workflows) => workflows.stop(STOP_LIMITS.jobs))),
     runEffect(stopAllChats),
     runEffect(stopAiRequests),
     runEffect(cancelAllSignIns),

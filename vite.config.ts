@@ -433,7 +433,9 @@ export default defineConfig({
       },
       {
         // Another type starts no automations, because the rows mean the same as before.
+        // And the engine has a database of its own, without rows.
         files: [
+          "packages/engine/src/workflows/runs.ts",
           "packages/ontology/src/rows.ts",
           "packages/ontology/src/column-type.ts",
           "**/*.test.ts",

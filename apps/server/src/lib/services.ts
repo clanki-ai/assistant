@@ -26,7 +26,7 @@ import { chatsLayer } from "#/lib/chats/index.ts";
 import { connectedToolsLayer } from "#/lib/connected-tools/index.ts";
 import { Connect } from "#/lib/connect/service.ts";
 import { integrationSettings } from "#/lib/integrations.ts";
-import { jobRunnerLayer } from "#/lib/jobs.ts";
+import { jobRunnerLayer, workflowsLayer } from "#/lib/jobs.ts";
 import { mcpSettings } from "#/lib/mcp.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
@@ -35,7 +35,7 @@ const vmSettings: VmSettings = {
   onError: captureUnexpectedError,
 };
 
-const layer = jobRunnerLayer.pipe(
+const layer = Layer.merge(jobRunnerLayer, workflowsLayer).pipe(
   Layer.provideMerge(automationsLayer),
   Layer.provideMerge(connectedToolsLayer),
   // What the jobs use, so it stops after them.

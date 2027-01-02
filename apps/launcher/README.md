@@ -31,7 +31,8 @@ with the launchers of older versions**:
 - They read `clanki-server.json` of a release, which "Server release" writes.
 - The server tells them `migrating`, `migrated` and `ready`, and sends what is in
   `packages/contracts/src/api/desktop-update.ts`.
-- They copy `data/clanki.db`. Whatever else a new version changes in the data folder stays changed.
+- They copy `data/clanki.db`, and after 0.1.21 also `data/workflows.db`. Whatever else a new version
+  changes in the data folder stays changed.
 
 `pnpm server:archive` builds the archive for your own system in `dist/server`. To install that one, set
 `CLANKI_DOWNLOAD_URL` to `file://` with the path of that folder, and run `install.sh` from it. This uses

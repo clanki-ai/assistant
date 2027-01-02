@@ -128,6 +128,8 @@ export type AppConfig = {
   trustProxy: "loopback" | string[];
   dataDir: string;
   databaseFile: string;
+  /** What the engine for background work keeps of it. */
+  workflowsFile: string;
   logFile: string | undefined;
   auth: {
     baseUrl: string;
@@ -175,6 +177,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     trustProxy: values.TRUST_PROXY,
     dataDir,
     databaseFile: resolve(dataDir, "clanki.db"),
+    workflowsFile: resolve(dataDir, "workflows.db"),
     logFile: values.LOG_FILE,
     auth: {
       baseUrl,

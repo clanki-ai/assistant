@@ -13,6 +13,11 @@
   },
   "overrides": [
     {
+      // All of `effect/workflow`, `effect/cluster` and `effect/sql` is unstable. Only the engine uses it.
+      "files": ["packages/engine/src/workflows/**"],
+      "rules": { "effecttsgo/unstable-api-usage": "off" }
+    },
+    {
       "files": ["**/*.test.ts", "packages/db/src/testing/**"],
       // `@effect/vitest` is unstable as a whole.
       "rules": {

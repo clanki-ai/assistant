@@ -7,7 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
-import { jobs } from "@clanki/db/schema";
+import { jobs, workflowRequests } from "@clanki/db/schema";
 import { Db, query } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 import { NonRetryableJobError } from "@clanki/engine/jobs";
@@ -188,9 +188,9 @@ it.effect("forgets an app that is gone, as soon as Expo knows", () =>
     accept("receipt-1");
     yield* send(about);
     expect(yield* hasNotifications(phone)).toBe(true);
-    const [job] = yield* takeJobs(receiptJob);
+    const [request] = yield* query((db) => db.delete(workflowRequests).returning());
     tellExpoTo({ data: { "receipt-1": gone } });
-    yield* checkReceipt(yield* decodeReceipt(job?.payload));
+    yield* checkReceipt(yield* decodeReceipt(request?.payload));
     expect(yield* hasNotifications(phone)).toBe(false);
   }).pipe(Effect.provide(services)),
 );
@@ -206,7 +206,11 @@ it.effect("has nothing left of a phone that turned them off, and sends it nothin
     yield* Effect.forEach(waiting, sendToPhone);
 
     expect(expo).toHaveBeenCalledOnce();
-    expect(JSON.stringify(yield* query((db) => db.select().from(jobs)))).not.toContain(PHONE);
+    const stored = [
+      yield* query((db) => db.select().from(jobs)),
+      yield* query((db) => db.select().from(workflowRequests)),
+    ];
+    expect(JSON.stringify(stored)).not.toContain(PHONE);
   }).pipe(Effect.provide(services)),
 );
 
