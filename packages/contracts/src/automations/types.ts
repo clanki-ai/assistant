@@ -148,7 +148,7 @@ const startTaskStepSchema = Schema.Struct({
   ),
 }).annotate({
   description:
-    'Only on a schedule without forEach. Starts a background task with your tools, such as searching mail and rows, and the web. It cannot open a web page: use call_tool with read_page for that. Its report comes to this chat, where you tell the user what matters. Use it when the work has to look things up or needs judgment, such as "every morning, tell me which mail needs me", and use run_agent only to turn data that the steps already have into fields for later steps. A change that the task wants to make waits for the approval of the user, except with a tool of a connected server that they always allow, so use it for looking and telling, and other steps to write rows. Later steps get nothing of what it found. It has the name of the automation, and its model, as with run_agent.',
+    'Only on a schedule without forEach. Starts a background task with your tools, such as searching mail and rows, and the web. It cannot open a web page: use call_tool with read_page, or use_website, for that. Its report comes to this chat, where you tell the user what matters. Use it when the work has to look things up or needs judgment, such as "every morning, tell me which mail needs me", and use run_agent only to turn data that the steps already have into fields for later steps. A change that the task wants to make waits for the approval of the user, except with a tool of a connected server that they always allow, so use it for looking and telling, and other steps to write rows. Later steps get nothing of what it found. It has the name of the automation, and its model, as with run_agent.',
 });
 
 const insertRowStepSchema = Schema.Struct({
@@ -219,6 +219,29 @@ const callToolStepSchema = Schema.Struct({
     "Calls a tool of a connected server directly, without an LLM. Call get_connected_tool first for serverId, tool and the schemas. Later steps can use {{steps.<key>.output.field}} (the structured answer, or the JSON in its text; items of a list as {{steps.<key>.output.items.0.id}}) and {{steps.<key>.text}}. When the tool has no output schema, nobody knows the fields, so use run_agent on steps.<key>.text, or fields you have seen in an answer.",
 });
 
+/** The AI of this step gets nothing but what is in here, so that a page can trick it out of no more. */
+const useWebsiteStepSchema = Schema.Struct({
+  ...stepFields,
+  type: Schema.Literal("use_website"),
+  address: nonEmptyStringSchema.annotate({
+    description:
+      "Where it begins: the whole address as fixed text, or exactly one column of the row that starts the automation or of its forEach, such as {{each.row.tracking_link}}, with nothing before or after it.",
+  }),
+  goal: trimmed({ minLength: 1, maxLength: 2000 }).annotate({
+    description:
+      "What to look up, and when it is found, in the language of the user, who reads it before they approve. Without templates. Do not say where to click: every website is different, and the AI finds the way itself.",
+  }),
+  values: withDefault(recordOf(nonEmptyStringSchema), {}).pipe(
+    Schema.annotateEncoded({
+      description:
+        'All that it may type there, by a clear name, each as fixed text or as exactly one column of the row, such as { "tracking_code": "{{each.row.tracking_code}}" }. Give only what the website needs. An empty column is left out.',
+    }),
+  ),
+}).annotate({
+  description:
+    "Has an AI look something up on a website by clicking and typing, such as the status of a parcel at any carrier. It opens the address, and stops at once when the page shows the answer already. It sees only the goal, these values and the pages, and types nothing else. It has no sign-in and cannot get past a captcha. Only for looking up, never to order, book, send or change something. Later steps can use {{steps.<key>.isFound}}, {{steps.<key>.text}} (the page where it ended, for a run_agent step to read), {{steps.<key>.address}}, and {{steps.<key>.problem}}, which says why nothing was found and is empty otherwise. Nothing found is no failure of the run, so put a condition on isFound on the steps that need the page. When the user wants to hear about problems, keep the last one in a column, so that they hear it once and not every run. Each lookup asks the AI several times, so skip rows that are done in the filter of forEach, and run it a few times a day at most unless the user asks for more. When only reading one page is enough for all rows, use call_tool with read_page instead, which asks no AI.",
+});
+
 /** @internal Exported for its tests. */
 export const automationStepSchema = unionBy("type", [
   runAgentStepSchema,
@@ -229,6 +252,7 @@ export const automationStepSchema = unionBy("type", [
   webhookStepSchema,
   sendNotificationStepSchema,
   callToolStepSchema,
+  useWebsiteStepSchema,
 ]);
 
 const rowTriggerSchema = strictStruct({
@@ -342,6 +366,7 @@ export type FilterDSL = typeof filterSchema.Type;
 export type StepCondition = typeof stepConditionSchema.Type;
 export type AgentContextItem = typeof agentContextItemSchema.Type;
 export type AutomationStep = typeof automationStepSchema.Type;
+export type UseWebsiteStep = typeof useWebsiteStepSchema.Type;
 export type CallToolStep = typeof callToolStepSchema.Type;
 export type AutomationDefinition = typeof automationDefinitionSchema.Type;
 export type CreateAutomationInput = typeof createAutomationSchema.Type;

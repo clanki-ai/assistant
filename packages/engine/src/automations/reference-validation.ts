@@ -45,6 +45,7 @@ const OUTPUT_FIELDS = {
   webhook: ["status", "body", "skipped"],
   send_notification: ["phones", "skipped"],
   call_tool: ["output", "text", "skipped"],
+  use_website: ["isFound", "problem", "address", "title", "text", "skipped"],
 };
 
 const refuse = (message: string) => Effect.fail(new InvalidAutomation(message));
@@ -241,6 +242,10 @@ function collectStepReferences(step: AutomationStep, references: Reference[]): v
           collectTemplateReferences(value, `input "${name}" on step "${step.key}"`, references);
         }
       }
+      break;
+    case "use_website":
+      collectTemplateReferences(step.address, `address on step "${step.key}"`, references);
+      collectRecordTemplateReferences(step.values, `values on step "${step.key}"`, references);
       break;
     case "webhook":
       break;

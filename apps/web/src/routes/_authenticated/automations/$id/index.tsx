@@ -115,7 +115,7 @@ function AutomationDetailPage() {
             <ErrorAlert title="Could not turn the automation on or off" error={save.error} />
           </SwitchItem>
           {automation.definition.steps.some(
-            ({ type }) => type === "run_agent" || type === "start_task",
+            ({ type }) => type === "run_agent" || type === "start_task" || type === "use_website",
           ) ? (
             <Item>
               <ItemContent>

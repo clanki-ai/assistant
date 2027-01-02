@@ -18,6 +18,7 @@ import { RowSource } from "@clanki/ontology/write-context";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { ConnectedTools, type ToolSchemas } from "./connected-tools.ts";
+import type { StepServices } from "./executor.ts";
 import { createAutomation } from "./registry.ts";
 import { findLatestAutomationRun, listAutomationRuns } from "./runs.ts";
 import { automationsWith, handleRun } from "../testing/automations.ts";
@@ -46,8 +47,9 @@ const offered = new Map<string, ToolSchemas>([
   ["ping", { input: {}, output: null }],
   ["read_page", { input: { type: "object", required: ["address"] }, output: null }],
 ]);
+const useWebsite = vi.fn<StepServices["useWebsite"]>();
 const testServices = Layer.merge(
-  automationsWith(),
+  automationsWith({ useWebsite }),
   Layer.succeed(ConnectedTools, {
     describe: (_userId, { tool }) => Effect.succeed(offered.get(tool) ?? null),
     call: callTool,
@@ -284,5 +286,41 @@ it.effect("tells the user in plain words why a page was not opened", () =>
     expect((yield* empty.loadListed)?.error).toBe(
       "Step 1 failed: The item has no web address to open.",
     );
+  }).pipe(Effect.provide(testServices)),
+);
+
+const lookUp = (address: string): AutomationStep => ({
+  key: "look",
+  type: "use_website",
+  address,
+  goal: "The status",
+  values: { code: "{{trigger.row.subject}}", size: "{{trigger.row.size}}", country: "NL" },
+});
+
+it.effect("gives a website only the approved values of the row that are not empty", () =>
+  Effect.gen(function* () {
+    const page = { address: "https://post.example/", title: "", text: "Delivered" };
+    useWebsite.mockReturnValueOnce(Effect.succeed({ ...page, isFound: true, problem: null }));
+    const { execute, loadRun } = yield* start([lookUp("https://post.example/")]);
+
+    yield* execute;
+
+    expect(useWebsite.mock.lastCall?.[0]).toMatchObject({
+      address: "https://post.example/",
+      goal: "The status",
+    });
+    expect(useWebsite.mock.lastCall?.[0].values).toStrictEqual({ code: "Milk", country: "NL" });
+    expect(yield* loadRun).toMatchObject({ stepResults: { look: { text: "Delivered" } } });
+  }).pipe(Effect.provide(testServices)),
+);
+
+it.effect("does not try again when the row has no web address to look something up on", () =>
+  Effect.gen(function* () {
+    const { execute } = yield* start([lookUp("{{trigger.row.subject}}")]);
+
+    const error = yield* Effect.flip(execute);
+
+    expect(error).toBeInstanceOf(NonRetryableJobError);
+    expect(error.message).toContain("no web address");
   }).pipe(Effect.provide(testServices)),
 );

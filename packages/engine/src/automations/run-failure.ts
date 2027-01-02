@@ -82,6 +82,8 @@ function explainStep(step: AutomationStep, reason: string): string {
         return explain(PAGE_FAILURES, reason) ?? "The page could not be opened";
       }
       return explain(SERVICE_FAILURES, reason) ?? "The service could not do this";
+    case "use_website":
+      return explain([...PAGE_FAILURES, ...AI_FAILURES], reason) ?? "The website could not be used";
     case "send_notification":
       return reason.includes("has no text")
         ? "The notification had no text"

@@ -5,7 +5,7 @@ export {
   type ToolName,
   type ToolSchemas,
 } from "./connected-tools.ts";
-export type { SendNotification } from "./executor.ts";
+export type { SendNotification, UseWebsite } from "./executor.ts";
 export {
   createAutomation,
   deleteAutomation,

@@ -13,6 +13,7 @@ import { resolveRowValues } from "./templates.ts";
 import {
   automationStepSchema,
   type AutomationDefinition,
+  type UseWebsiteStep,
   type AutomationStep,
   type RunContext,
   type StepCondition,
@@ -276,6 +277,44 @@ describe("validateAutomationDefinition", () => {
         ],
       }),
     ).toThrow(/Unknown output field "updated"/);
+  });
+});
+
+const saveLookup = (rest: Partial<UseWebsiteStep>) => () =>
+  validate({
+    version: 1,
+    trigger: { type: "row.created", entity: "parcel" },
+    steps: [
+      {
+        key: "ask",
+        type: "run_agent",
+        prompt: "Read it",
+        context: [],
+        outputSchema: { code: { type: "string" } },
+      },
+      {
+        key: "look",
+        type: "use_website",
+        address: "{{trigger.row.link}}",
+        goal: "The status",
+        values: { code: "{{trigger.row.code}}", country: "NL" },
+        ...rest,
+      },
+    ],
+  });
+
+describe("use_website", () => {
+  it("takes only fixed text and whole columns of the row", () => {
+    expect(saveLookup({})).not.toThrow();
+    expect(saveLookup({ values: { code: "{{steps.ask.code}}" } })).toThrow(/values\.code must be/);
+    expect(saveLookup({ values: { code: "a {{trigger.row.code}}" } })).toThrow(
+      /values\.code must be/,
+    );
+    expect(saveLookup({ address: "{{steps.ask.code}}" })).toThrow(/address must be/);
+    expect(saveLookup({ address: "https://post.example/{{trigger.row.code}}" })).toThrow(
+      /address must be/,
+    );
+    expect(saveLookup({ goal: "The status of {{trigger.row.code}}" })).toThrow(/goal cannot have/);
   });
 });
 
