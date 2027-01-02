@@ -11,21 +11,44 @@ export type NativeSources = {
 };
 
 const readPackage = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Struct({ version: Schema.optional(Schema.String) })),
+  Schema.fromJsonString(
+    Schema.StructWithRest(Schema.Struct({ version: Schema.optional(Schema.String) }), [
+      Schema.Record(Schema.String, Schema.Unknown),
+    ]),
+  ),
 );
 
 /**
- * The packages with native code, as `name@version`. These build on React Native or Expo, and so
- * name one of them as a peer, except for the inner parts of Expo. The lockfile does not say which
- * packages are only JavaScript, so a few of those count too.
+ * The packages that can change the native app, as `name@version`, and every patch, which does not
+ * change a version. That is everything from Expo and React Native, because their tools generate
+ * native code too, and what builds on them and so names one as a peer. The lockfile does not say
+ * which packages are only JavaScript, so a few of those count too.
  */
-function readNativePackages(lockfile: string) {
-  return lockfile.split("\n\n").flatMap((entry) => {
+export function readNativePackages(lockfile: string) {
+  const packages = lockfile.split("\n\n").flatMap((entry) => {
     const [, id] = /^ {2}'?(.+@[^@]+?)'?:\n {4}resolution:/.exec(entry) ?? [];
-    return id && (/^(?:react-native@|expo-)/.test(id) || /^ {6}(?:expo|react-native):/m.test(entry))
+    return id &&
+      (/^@?(?:expo|react-native)\b/.test(id) || /^ {6}(?:expo|react-native):/m.test(entry))
       ? [id]
       : [];
   });
+  const patched = lockfile.match(/(?<=^ {2}'?)@?[^@\s]+@[^(\s]+\(patch_hash=\w+\)/gm) ?? [];
+  return [...new Set([...packages, ...patched])];
+}
+
+/** Packages keep native settings in `package.json`. The packages themselves are in the lockfile. */
+export function readNativeSettings(packageJson: string) {
+  const others = new Set(["scripts", "dependencies", "devDependencies"]);
+  return new Map(Object.entries(readPackage(packageJson)).filter(([key]) => !others.has(key)));
+}
+
+/** Leaves out the version of the app, because every release changes it. */
+function listChangedSettings(before: string, after: string) {
+  const old = readNativeSettings(before);
+  const current = readNativeSettings(after);
+  return [...new Set([...old.keys(), ...current.keys()])].filter(
+    (key) => key !== "version" && JSON.stringify(old.get(key)) !== JSON.stringify(current.get(key)),
+  );
 }
 
 /** Is undefined for a commit from before the version was in `package.json`. */
@@ -55,6 +78,9 @@ export function compareNative(before: NativeSources, after: NativeSources) {
   }
   if (before.json !== after.json) {
     changes.push("app.json");
+  }
+  for (const key of listChangedSettings(before.packageJson, after.packageJson)) {
+    changes.push(`${key} in package.json`);
   }
   const runtimeVersion = readRuntimeVersion(after.packageJson);
   return { changes, isRaised: runtimeVersion !== readRuntimeVersion(before.packageJson) };
