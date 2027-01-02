@@ -5,7 +5,9 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  StatusBar,
   Text,
+  useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -27,7 +29,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { formatTime } from "@clanki/client/format-time";
 import { OpenSidebarContext } from "#/lib/open-sidebar.ts";
-import { useColors } from "#/lib/theme.ts";
+import { ColorsContext, darkSidebar, lightSidebar, useColors } from "#/lib/theme.ts";
 import { useUpdateNotice } from "#/lib/update-notice.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -40,6 +42,7 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
   const drawer = useRef<DrawerLayoutMethods>(null);
   const { width } = useWindowDimensions();
   const colors = useColors();
+  const sidebarColors = useColorScheme() === "dark" ? darkSidebar : lightSidebar;
   const [isOpen, setIsOpen] = useState(false);
   // On the other screens, the same swipe goes back.
   const isOnChat = usePathname() === "/";
@@ -51,7 +54,7 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
         // To slide the screen aside would move its header while a page opens, and iOS then puts the
         // large title of that page at the wrong place until it is open.
         drawerType={DrawerType.FRONT}
-        drawerBackgroundColor={colors.background}
+        drawerBackgroundColor={sidebarColors.background}
         drawerLockMode={isOnChat ? DrawerLockMode.UNLOCKED : DrawerLockMode.LOCKED_CLOSED}
         edgeWidth={width}
         minSwipeDistance={MIN_SWIPE}
@@ -65,7 +68,10 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
             accessibilityElementsHidden={!isOpen}
             onAccessibilityEscape={() => drawer.current?.closeDrawer()}
           >
-            <Sidebar onLeave={() => drawer.current?.closeDrawer()} />
+            {isOpen ? <StatusBar barStyle="light-content" /> : null}
+            <ColorsContext value={sidebarColors}>
+              <Sidebar onLeave={() => drawer.current?.closeDrawer()} />
+            </ColorsContext>
           </View>
         )}
       >

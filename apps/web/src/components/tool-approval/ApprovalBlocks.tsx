@@ -28,10 +28,7 @@ const CHANGE_LABELS: Record<ApprovalChange, string> = { added: "New", removed: "
 
 const getChangeStyle = (change: ApprovalChange | undefined) =>
   change &&
-  cn(
-    "rounded-md px-2 py-1 text-foreground",
-    change === "added" ? "bg-success/15" : "bg-destructive/10 dark:bg-destructive/20",
-  );
+  cn("rounded-md px-2 py-1 text-foreground", change === "added" ? "bg-added" : "bg-removed");
 
 export function VisibleText({ text, keepLines }: { text: string; keepLines?: boolean }) {
   return splitHidden(text, { keepLines }).map((piece, index) =>
@@ -63,7 +60,7 @@ export function InlineText({ text, keepLines = false }: { text: Inline; keepLine
       <span
         // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
         key={index}
-        className="rounded border border-border bg-background px-1 py-0.5 font-medium text-foreground"
+        className="rounded border border-border bg-background px-1 text-xs font-medium text-foreground"
       >
         <VisibleText text={piece.name} />
       </span>
@@ -174,9 +171,9 @@ function ChangedText({ text, change }: DiffPiece) {
   const visible = <VisibleText text={shown} keepLines />;
   switch (change) {
     case "added":
-      return <ins className="rounded-sm bg-success/25 no-underline [del+&]:ml-1">{visible}</ins>;
+      return <ins className="rounded-sm bg-added no-underline [del+&]:ml-1">{visible}</ins>;
     case "removed":
-      return <del className="rounded-sm bg-destructive/20">{visible}</del>;
+      return <del className="rounded-sm bg-removed">{visible}</del>;
     default:
       return visible;
   }

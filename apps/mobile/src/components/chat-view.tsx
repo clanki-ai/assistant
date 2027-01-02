@@ -26,6 +26,7 @@ import {
   needsAiSettings,
   takeMessageBack,
 } from "@clanki/client/data/chats";
+import { CurrentRequestContext, findCurrentRequest } from "@clanki/client/current-request";
 import { withoutRepeat } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
 import { getTimeHeading, useToday } from "@clanki/client/message-times";
@@ -49,7 +50,7 @@ import { useUnfinishedInput } from "#/lib/app-update.ts";
 import { isImage, type PickedFile, pickFiles, readFile } from "#/lib/pick-files.ts";
 import { type PickedImage, pickImages, readImage, takePhoto } from "#/lib/pick-images.ts";
 import { type SharedItems, useSharedItems } from "#/lib/shared-items.ts";
-import { useColors } from "#/lib/theme.ts";
+import { ATTENTION, requestColors, useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import { ChatFileError } from "@clanki/contracts/chats/files";
 import { MAX_CHAT_ATTACHMENTS_PER_MESSAGE } from "@clanki/contracts/chats/images";
@@ -92,6 +93,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const list = useRef<FlatList<Row>>(null);
   const offset = useRef(0);
   const request = useRef<ComponentRef<typeof View>>(null);
+  const taskRequests = useRef<ComponentRef<typeof View>>(null);
   // Until the user scrolls, the top of a card stays in view while the heights around it change.
   const heldWishId = useRef<number | null>(null);
   const scrolledWishId = useRef<number | null>(null);
@@ -117,13 +119,18 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   };
 
   /** With its top in view, because a card can be higher than the screen. */
-  const showRequest = (animated = true) =>
-    request.current?.measureInWindow((_x, top) => {
+  const showTop = (card: ComponentRef<typeof View> | null, animated = true) =>
+    card?.measureInWindow((_x, top) => {
       const target = Math.max(0, offset.current + headerHeight + 12 - top);
       if (Math.abs(target - offset.current) >= 1) {
         list.current?.scrollToOffset({ offset: target, animated });
       }
     });
+  const showRequest = (animated = true) => showTop(request.current, animated);
+  const showTaskRequests = () => {
+    scrolledWishId.current = heldWishId.current;
+    showTop(taskRequests.current);
+  };
 
   const {
     data: chat,
@@ -145,7 +152,10 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const { data: tasks } = useScreenQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);
   const requesting = getRequestingTasks(tasks ?? []);
   const approvals = useApprovals(chat, tasks, reload);
+  const currentRequest = findCurrentRequest(chat, tasks ?? []);
   const wish = chat ? findWish(chat) : null;
+  const isWaited = wish?.isWaiting ?? false;
+  const noticeText = isWaited ? requestColors.text : colors.text;
   const holdRequest = () => {
     const wishId = wish?.messageId ?? null;
     if (
@@ -261,14 +271,15 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const [footerHeight, setFooterHeight] = useState(COMPOSER_HEIGHT + bottomSpace);
 
   // Null until the list is there, or the notice would show for a moment.
-  const [visibleIds, setVisibleIds] = useState<readonly number[] | null>(null);
+  const [visibleRows, setVisibleRows] = useState<readonly Row[] | null>(null);
   // React Native refuses another function later. The React Compiler keeps this one.
   const showVisible = ({ viewableItems }: { viewableItems: ReadonlyArray<{ item: Row }> }) =>
-    setVisibleIds(viewableItems.flatMap(({ item }) => item?.id ?? []));
+    setVisibleRows(viewableItems.map(({ item }) => item));
   // Not while the user sees the card itself.
   const notice =
     wish !== null &&
-    (wish.messageId === null || (visibleIds !== null && !visibleIds.includes(wish.messageId)))
+    (wish.messageId === null ||
+      (visibleRows !== null && !visibleRows.some((row) => row?.id === wish.messageId)))
       ? wish
       : null;
 
@@ -282,87 +293,90 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
         style={{ flex: 1 }}
       >
         {/* Also without a chat: the blur of iOS is only turned off for a list that is there when the screen appears. */}
-        <FlatList
-          ref={list}
-          inverted
-          data={rows}
-          CellRendererComponent={Cell}
-          keyExtractor={(row) => (row === END_ROW ? "end" : String(row.id))}
-          renderItem={({ item, index }) =>
-            item === END_ROW ? (
-              <View
-                style={{
-                  gap: MESSAGE_GAP,
-                  // The list already puts a gap after the last message.
-                  paddingBottom: footerHeight + (requesting.length === 0 ? 0 : MESSAGE_GAP),
-                }}
-              >
-                {requesting.map((task) => (
-                  <TaskRequests key={task.id} task={task} approvals={approvals} />
-                ))}
-              </View>
-            ) : chat ? (
-              <ChatMessage
-                chat={chat}
-                message={item}
-                heading={getTimeHeading(item, rows[index + 1], today)}
-                isLatest={index === 1}
-                approvals={approvals}
-                requestRef={item.id === wish?.messageId ? request : null}
-                onTakeBack={takeBack.isPending ? null : handleTakeBack}
-              />
-            ) : null
-          }
-          onEndReached={older.loadMore}
-          onEndReachedThreshold={1}
-          // At the top, because the list is upside down. Nothing while it is empty, or iOS would keep it in
-          // view when the first messages arrive, and not the end.
-          ListFooterComponent={
-            older.isLoading ? (
-              <ActivityIndicator accessibilityLabel="Loading" />
-            ) : older.error ? (
-              <LoadError
-                title="Could not load older messages"
-                error={older.error}
-                isRetrying={false}
-                onRetry={older.retry}
-              />
-            ) : undefined
-          }
-          // Keeps the place of a user who reads back, by a row that is before the last message, because the
-          // answer itself grows. At the end it holds the end. Never undefined: once it is set again, iOS
-          // makes up for all that changed since it was last set, and the list jumps.
-          maintainVisibleContentPosition={{ minIndexForVisible: isAtEnd ? 0 : 2 }}
-          onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
-            // The user can pull a list further than it goes, also one that is too short to scroll.
-            const furthest = contentSize.height - layoutMeasurement.height;
-            offset.current = contentOffset.y;
-            // The place was measured before the list had its last height.
-            if (heldWishId.current !== null && scrolledWishId.current !== heldWishId.current) {
-              showRequest(false);
+        <CurrentRequestContext value={currentRequest}>
+          <FlatList
+            ref={list}
+            inverted
+            data={rows}
+            CellRendererComponent={Cell}
+            keyExtractor={(row) => (row === END_ROW ? "end" : String(row.id))}
+            renderItem={({ item, index }) =>
+              item === END_ROW ? (
+                <View
+                  ref={taskRequests}
+                  style={{
+                    gap: MESSAGE_GAP,
+                    // The list already puts a gap after the last message.
+                    paddingBottom: footerHeight + (requesting.length === 0 ? 0 : MESSAGE_GAP),
+                  }}
+                >
+                  {requesting.map((task) => (
+                    <TaskRequests key={task.id} task={task} approvals={approvals} />
+                  ))}
+                </View>
+              ) : chat ? (
+                <ChatMessage
+                  chat={chat}
+                  message={item}
+                  heading={getTimeHeading(item, rows[index + 1], today)}
+                  isLatest={index === 1}
+                  approvals={approvals}
+                  requestRef={item.id === wish?.messageId ? request : null}
+                  onTakeBack={takeBack.isPending ? null : handleTakeBack}
+                />
+              ) : null
             }
-            const distance = Math.min(contentOffset.y, furthest);
-            setScrolledBackChatId(distance < END_THRESHOLD ? null : chatId);
-          }}
-          onContentSizeChange={holdRequest}
-          onScrollBeginDrag={() => {
-            scrolledWishId.current = wish?.messageId ?? null;
-          }}
-          onViewableItemsChanged={showVisible}
-          viewabilityConfig={ANY_PART}
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          contentInsetAdjustmentBehavior="never"
-          // The list is upside down.
-          contentContainerStyle={{
-            flexGrow: 1,
-            gap: MESSAGE_GAP,
-            paddingHorizontal: 16,
-            paddingBottom: headerHeight + 12,
-          }}
-          scrollIndicatorInsets={{ top: footerHeight, bottom: headerHeight }}
-          automaticallyAdjustsScrollIndicatorInsets={false}
-        />
+            onEndReached={older.loadMore}
+            onEndReachedThreshold={1}
+            // At the top, because the list is upside down. Nothing while it is empty, or iOS would keep it in
+            // view when the first messages arrive, and not the end.
+            ListFooterComponent={
+              older.isLoading ? (
+                <ActivityIndicator accessibilityLabel="Loading" />
+              ) : older.error ? (
+                <LoadError
+                  title="Could not load older messages"
+                  error={older.error}
+                  isRetrying={false}
+                  onRetry={older.retry}
+                />
+              ) : undefined
+            }
+            // Keeps the place of a user who reads back, by a row that is before the last message, because the
+            // answer itself grows. At the end it holds the end. Never undefined: once it is set again, iOS
+            // makes up for all that changed since it was last set, and the list jumps.
+            maintainVisibleContentPosition={{ minIndexForVisible: isAtEnd ? 0 : 2 }}
+            onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+              // The user can pull a list further than it goes, also one that is too short to scroll.
+              const furthest = contentSize.height - layoutMeasurement.height;
+              offset.current = contentOffset.y;
+              // The place was measured before the list had its last height.
+              if (heldWishId.current !== null && scrolledWishId.current !== heldWishId.current) {
+                showRequest(false);
+              }
+              const distance = Math.min(contentOffset.y, furthest);
+              setScrolledBackChatId(distance < END_THRESHOLD ? null : chatId);
+            }}
+            onContentSizeChange={holdRequest}
+            onScrollBeginDrag={() => {
+              scrolledWishId.current = wish?.messageId ?? null;
+            }}
+            onViewableItemsChanged={showVisible}
+            viewabilityConfig={ANY_PART}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            contentInsetAdjustmentBehavior="never"
+            // The list is upside down.
+            contentContainerStyle={{
+              flexGrow: 1,
+              gap: MESSAGE_GAP,
+              paddingHorizontal: 16,
+              paddingBottom: headerHeight + 12,
+            }}
+            scrollIndicatorInsets={{ top: footerHeight, bottom: headerHeight }}
+            automaticallyAdjustsScrollIndicatorInsets={false}
+          />
+        </CurrentRequestContext>
       </KeyboardAvoidingView>
       {chat ? null : (
         <KeyboardAvoidingView
@@ -412,7 +426,12 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
           }}
         >
           {chat?.parentId === null ? (
-            <OngoingTasks threadId={chat.id} onShowRequests={scrollToLatest} />
+            <OngoingTasks
+              threadId={chat.id}
+              onShowRequests={showTaskRequests}
+              isAway={visibleRows !== null && !visibleRows.includes(END_ROW)}
+              currentRequest={currentRequest}
+            />
           ) : null}
           <LoadError
             title="Could not load the chat"
@@ -460,12 +479,13 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
                 paddingHorizontal: 16,
                 borderRadius: 22,
                 borderCurve: "continuous",
-                backgroundColor: pressed ? colors.border : colors.card,
+                backgroundColor: isWaited ? ATTENTION : colors.card,
+                opacity: pressed ? 0.7 : 1,
               })}
             >
               <Text
                 maxFontSizeMultiplier={1.5}
-                style={{ flex: 1, color: colors.text, fontSize: 15, lineHeight: 20 }}
+                style={{ flex: 1, color: noticeText, fontSize: 15, lineHeight: 20 }}
               >
                 {notice.text}
               </Text>
@@ -473,7 +493,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
                 name={notice.messageId === null ? "chevron.right" : "arrow.down"}
                 size={14}
                 weight="semibold"
-                tintColor={colors.mutedText}
+                tintColor={noticeText}
               />
             </Pressable>
           )}

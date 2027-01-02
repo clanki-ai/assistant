@@ -16,7 +16,7 @@ it("says one thing about the background tasks, first of all that one needs the u
   const running = [toTask("a", "running"), toTask("b", "running")];
   const waiting = toTask("c", "waiting");
   const ended = toTask("d", "done");
-  expect(getOngoingWork([...running, waiting])).toStrictEqual({
+  expect(getOngoingWork([...running, waiting, toTask("e", "waiting")])).toStrictEqual({
     type: "needs-user",
     task: waiting,
   });

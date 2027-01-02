@@ -195,7 +195,7 @@ export function ChatComposer({
           <Button
             type="submit"
             size="icon"
-            className="rounded-full"
+            className="rounded-full disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100"
             disabled={!canSend}
             aria-label="Send message"
             title="Send message"

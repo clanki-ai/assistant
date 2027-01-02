@@ -7,7 +7,7 @@ import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 /** The report itself is the last answer of the task. */
 export function TaskReportLine({ report: { taskId, title, status } }: { report: TaskReport }) {
   return (
-    <p className="m-0 px-4 text-xs wrap-anywhere text-muted-foreground">
+    <p className="m-0 text-xs wrap-anywhere text-muted-foreground">
       {REPORT_LABELS[status]}:{" "}
       <Link
         to="/chats/$chatId"

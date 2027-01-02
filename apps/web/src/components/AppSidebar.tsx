@@ -71,11 +71,13 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={pathname === "/"}
-              className="relative h-auto flex-col gap-1 has-[>svg:first-child]:pl-3 pointer-coarse:h-auto [&_svg]:size-20"
+              className="relative h-auto flex-col gap-1 hover:bg-transparent active:bg-transparent data-active:bg-transparent data-active:hover:bg-transparent has-[>svg:first-child]:pl-3 pointer-coarse:h-auto [&_svg]:size-20"
               render={<Link to="/" onClick={closeSheet} />}
             >
               <ClankiFace size={80} state={getFaceState(activity, chat)} />
-              <span>Chat</span>
+              <span className="rounded-full px-3 py-0.5 transition-colors in-[a:hover]:bg-sidebar-accent/60 in-data-active:bg-sidebar-accent">
+                Chat
+              </span>
               {/* The chat itself says what it does or needs. */}
               {activity === "idle" || pathname === "/" ? null : (
                 <span className="absolute top-3 right-3 flex">

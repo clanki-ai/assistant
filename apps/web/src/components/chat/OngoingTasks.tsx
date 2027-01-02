@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { ActivityDot } from "./ActivityDot.tsx";
+import { RequestNotice } from "./RequestNotice.tsx";
 
 const LINE =
   "touch-target flex max-w-full items-center gap-2 self-start text-left text-xs text-muted-foreground transition-colors hover:text-foreground";
@@ -19,9 +20,11 @@ type OngoingTasksProps = {
   threadId: string;
   /** Goes to what a task asks, in the thread. */
   onShowRequests: () => void;
+  /** Of `findCurrentRequest`, while its card is off the screen. */
+  hiddenRequest: string | null;
 };
 
-export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
+export function OngoingTasks({ threadId, onShowRequests, hiddenRequest }: OngoingTasksProps) {
   const { data: tasks, error } = useQuery(chatTasksQuery(threadId));
   const work = tasks ? getOngoingWork(tasks) : null;
   return (
@@ -33,14 +36,14 @@ export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
         error={error}
       />
       {work?.type === "needs-user" ? (
-        <div className="flex items-center gap-2 px-4 text-sm">
+        <RequestNotice isCurrent={work.task.requests.some(({ id }) => id === hiddenRequest)}>
           <p className="m-0 min-w-0 flex-1 wrap-anywhere">
             <span className="font-medium">{work.task.title}</span> needs you
           </p>
-          <Button size="sm" onClick={onShowRequests}>
+          <Button size="sm" variant="outline" onClick={onShowRequests}>
             Show
           </Button>
-        </div>
+        </RequestNotice>
       ) : null}
       {work?.type === "one" ? (
         <div className="flex px-4">

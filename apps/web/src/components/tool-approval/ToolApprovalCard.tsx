@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
 import type { ApprovalView } from "@clanki/client/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
+import { ClankiRequest } from "#/components/chat/ClankiRequest.tsx";
 import { AppIcon } from "#/components/apps/AppIcon.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Button } from "@/components/ui/button";
@@ -66,7 +67,7 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
 
   if (view && view.server !== null) {
     return (
-      <ApprovalCard>
+      <ApprovalCard id={call.id}>
         <CardContent className="grid gap-x-4 gap-y-1.5 @md:grid-cols-[1fr_auto]">
           <p className="m-0 wrap-anywhere">
             <span className="font-medium">
@@ -90,9 +91,9 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
   }
 
   return (
-    <ApprovalCard>
+    <ApprovalCard id={call.id}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-3 wrap-anywhere">
+        <CardTitle className="flex items-center gap-3 text-xl leading-tight font-semibold wrap-anywhere">
           {view?.icon ? <AppIcon icon={view.icon} /> : null}
           <span className="min-w-0">
             {view ? (
@@ -120,11 +121,13 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
   );
 }
 
-function ApprovalCard({ children }: { children: ReactNode }) {
+function ApprovalCard({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <Card className="@container my-0.75 w-full gap-3 rounded-2xl [--card-spacing:--spacing(4)]">
-      {children}
-    </Card>
+    <ClankiRequest id={id}>
+      <Card className="@container w-full gap-3 rounded-2xl rounded-tl-sm in-[.clanki-request]:ring-0 [--card-spacing:--spacing(4)]">
+        {children}
+      </Card>
+    </ClankiRequest>
   );
 }
 

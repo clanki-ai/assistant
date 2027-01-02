@@ -117,6 +117,8 @@ type Wish = {
   text: string;
   /** Where the user can answer. Null for a background task, which asks in the thread. */
   messageId: number | null;
+  /** Not for a question that Clanki went on without. */
+  isWaiting: boolean;
 };
 
 const isWaitingCall = (part: ChatPart) => part.type === "tool-call" && part.state === "waiting";
@@ -125,20 +127,25 @@ const isWaitingCall = (part: ChatPart) => part.type === "tool-call" && part.stat
 export const isRequest = (part: ChatPart) =>
   isWaitingCall(part) || (part.type === "question" && canAnswer(part));
 
-export function findWish(chat: Chat): Wish | null {
+export function findWish(chat: Pick<Chat, "messages" | "parentId">): Wish | null {
   const running = findRunningMessage(chat);
   if (chat.parentId !== null) {
     if (running?.parts.some(isWaitingCall)) {
-      return { text: "This task needs your approval, in the chat.", messageId: null };
+      return {
+        text: "This task needs your approval, in the chat.",
+        messageId: null,
+        isWaiting: true,
+      };
     }
     return running?.parts.some((part) => part.type === "question" && part.state === "waiting")
-      ? { text: "This task has a question for you, in the chat.", messageId: null }
+      ? { text: "This task has a question for you, in the chat.", messageId: null, isWaiting: true }
       : null;
   }
   if (running?.parts.some(isWaitingCall)) {
     return {
       text: "Clanki needs your approval first. What you write waits until then.",
       messageId: running.id,
+      isWaiting: true,
     };
   }
   const asking = chat.messages.findLast(({ parts }) =>
@@ -148,6 +155,9 @@ export function findWish(chat: Chat): Wish | null {
     ? {
         text: "Clanki has a question for you.",
         messageId: asking.id,
+        isWaiting: asking.parts.some(
+          (part) => part.type === "question" && part.state === "waiting",
+        ),
       }
     : null;
 }
