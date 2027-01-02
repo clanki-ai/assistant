@@ -24,12 +24,10 @@ const SERVER_TIME = "2 minutes";
 
 export const mcpServersQuery = defineQuery(() => ({ load: request(mcpServersApi, "GET") }));
 
-export const refreshMcpServers = invalidate(mcpServersQuery());
-
 /** Lets Clanki connect to every server, because only that shows whether the access has ended. */
 export const checkMcpServers = request(mcpCheckApi, "POST").pipe(
   allowTime(SERVER_TIME),
-  Effect.andThen(refreshMcpServers),
+  Effect.andThen(invalidate(mcpServersQuery())),
 );
 
 const showServer = (server: McpServerRecord) =>

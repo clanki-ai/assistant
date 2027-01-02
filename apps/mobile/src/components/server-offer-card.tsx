@@ -1,9 +1,9 @@
-import { type ReactElement, useEffect, useEffectEvent, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { Text, View } from "react-native";
 
 import { getServerStatus } from "@clanki/client/connections";
 import { sendMessage } from "@clanki/client/data/chats";
-import { mcpServersQuery, refreshMcpServers } from "@clanki/client/data/mcp-servers";
+import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
 import { getContinueMessage, getServerCard, type ServerCard } from "@clanki/client/server-offer";
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
@@ -15,10 +15,7 @@ import { McpAccess, McpSignIn } from "#/components/mcp-sign-in.tsx";
 import { ServiceIcon } from "#/components/service-icon.tsx";
 import { connectMcpServer, signInAgain } from "#/lib/mcp-sign-in.ts";
 import { useColors } from "#/lib/theme.ts";
-import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
-
-const REFRESH_MS = 5_000;
 
 type ServerOfferCardProps = {
   chatId: string;
@@ -33,15 +30,6 @@ export function ServerOfferCard({ chatId, offered, isLatest, isAnswering }: Serv
   const { data: servers, error } = useScreenQuery(mcpServersQuery());
   const [addedId, setAddedId] = useState<string | null>(null);
   const card = getServerCard({ offered, addedId, servers, isLatest, isAnswering });
-
-  const refresh = useMutation(refreshMcpServers);
-  const refreshNow = useEffectEvent(() => refresh.run());
-  const isWaiting = useIsOnScreen() && isLatest && card.type !== "connected";
-  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- nothing tells the phone when the user connects it on the computer instead
-  useEffect(() => {
-    const interval = isWaiting ? setInterval(refreshNow, REFRESH_MS) : undefined;
-    return () => clearInterval(interval);
-  }, [isWaiting]);
 
   if (card.type === "hidden") {
     return null;
