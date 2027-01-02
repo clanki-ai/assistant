@@ -11,12 +11,13 @@ import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
 import { Db } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 import { JobRunner } from "@clanki/engine/jobs";
+import { Workflows } from "@clanki/engine/workflows";
 import { chatsLayer } from "#/lib/chats/index.ts";
 
 import { AutomaticUpdates, startAutomaticUpdates } from "./automatic-updates.ts";
 
 let update: DesktopUpdate;
-let isBusy: boolean;
+let busy: "jobs" | "workflows" | undefined;
 const install = vi.fn<() => void>();
 vi.mock(import("#/config/index.ts"), async (importOriginal) => {
   const original = await importOriginal();
@@ -38,7 +39,7 @@ setUpTestDatabase();
 beforeEach(() => {
   install.mockReset();
   vi.spyOn(console, "info").mockImplementation(() => {});
-  isBusy = false;
+  busy = undefined;
   update = { current: "1.0.0", version: "1.1.0", notes: null, isAutomatic: true };
 });
 
@@ -49,7 +50,12 @@ const services = Layer.mergeAll(
   Layer.succeed(JobRunner, {
     start: Effect.void,
     stop: () => Effect.void,
-    hasRunningJobs: Effect.sync(() => isBusy),
+    hasRunningJobs: Effect.sync(() => busy === "jobs"),
+  }),
+  Layer.succeed(Workflows, {
+    start: Effect.void,
+    stop: () => Effect.void,
+    isRunning: Effect.sync(() => busy === "workflows"),
   }),
 );
 
@@ -76,11 +82,13 @@ it.effect("installs a new version at night, and not before", () =>
 
 it.effect("waits until nothing is busy", () =>
   Effect.gen(function* () {
-    isBusy = true;
+    busy = "jobs";
     yield* startAt(3);
     yield* wait("10 minutes");
+    busy = "workflows";
+    yield* wait("10 minutes");
     expect(install).not.toHaveBeenCalled();
-    isBusy = false;
+    busy = undefined;
     yield* wait("10 minutes");
     expect(install).toHaveBeenCalledOnce();
   }).pipe(Effect.provide(services)),

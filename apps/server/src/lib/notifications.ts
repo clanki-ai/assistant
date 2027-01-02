@@ -10,6 +10,7 @@ import { type Database, type Db, query } from "@clanki/db/service";
 import { sessions } from "@clanki/db/schema";
 import type { SendNotification } from "@clanki/engine/automations";
 import { enqueueJob, type JobType, NonRetryableJobError } from "@clanki/engine/jobs";
+import { defineJob, requestJob } from "@clanki/engine/workflows";
 import type { Session } from "#/lib/auth/index.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
 
@@ -70,10 +71,7 @@ export const phoneNotificationJob: JobType<typeof phoneNotificationSchema.Type> 
   name: "phone-notification",
   payload: phoneNotificationSchema,
 };
-export const receiptJob: JobType<typeof receiptSchema.Type> = {
-  name: "notification-receipt",
-  payload: receiptSchema,
-};
+export const receiptJob = defineJob({ name: "notification-receipt", payload: receiptSchema });
 
 /** Without half an emoji at the end, which is not valid text. */
 const shorten = (text: string, maxLength: number) =>
@@ -268,7 +266,7 @@ export const sendToPhone = Effect.fnUntraced(function* (notification: PhoneNotif
   if (ticket.status === "ok" && ticket.id !== undefined) {
     const receipt = { sessionId, receiptId: ticket.id };
     const runAt = new Date((yield* Clock.currentTimeMillis) + RECEIPT_DELAY_MS);
-    yield* query((db) => enqueueJob(db, receiptJob, receipt, { runAt }));
+    yield* query((db) => requestJob(db, receiptJob, receipt, { runAt }));
   }
 });
 

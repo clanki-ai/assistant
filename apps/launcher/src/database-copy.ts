@@ -1,5 +1,5 @@
 /**
- * The copy of the database that an update can go back to. Only while no server runs, because these files
+ * The copy of the databases that an update can go back to. Only while no server runs, because these files
  * belong together.
  */
 import {
@@ -15,9 +15,11 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-const FILES = ["clanki.db", "clanki.db-wal"];
-/** SQLite makes a new one. */
-const INDEX = "clanki.db-shm";
+/** The second has the background work, which goes on with what the first has. */
+const DATABASES = ["clanki.db", "workflows.db"];
+const FILES = DATABASES.flatMap((name) => [name, `${name}-wal`]);
+/** SQLite makes new ones. */
+const INDEXES = DATABASES.map((name) => `${name}-shm`);
 
 const getData = (home: string) => join(home, "data");
 /** Exists only while it is complete and its update has not ended. */
@@ -59,7 +61,7 @@ export function deleteCopy(home: string): void {
 export function restoreDatabase(home: string): boolean {
   const hasCopy = existsSync(getCopy(home));
   if (hasCopy) {
-    for (const name of [...FILES, INDEX]) {
+    for (const name of [...FILES, ...INDEXES]) {
       rmSync(join(getData(home), name), { force: true });
     }
     copyFiles(getCopy(home), getData(home));

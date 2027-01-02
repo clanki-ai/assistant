@@ -11,6 +11,7 @@ import { log } from "@clanki/contracts/log";
 import { appSettings } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 import { JobRunner } from "@clanki/engine/jobs";
+import { Workflows } from "@clanki/engine/workflows";
 import { hasRunningChats } from "#/lib/chats/index.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
@@ -59,7 +60,8 @@ const updateAtNight = Effect.gen(function* () {
     return;
   }
   const { hasRunningJobs } = yield* JobRunner;
-  if ((yield* hasRunningChats) || (yield* hasRunningJobs)) {
+  const { isRunning } = yield* Workflows;
+  if ((yield* hasRunningChats) || (yield* hasRunningJobs) || (yield* isRunning)) {
     return;
   }
   // Before the update, so that the copy of the database that a failed one puts back has it too.
