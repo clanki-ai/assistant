@@ -60,8 +60,9 @@ server does not have yet then shows "The server gave an answer that Clanki canno
 the server gives. Update your server then. Issue #384 is about apps that work with an older server.
 
 An app only takes updates with its own major and minor version, which Expo calls the runtime version. Raise
-the minor version when the native app changes: a package with native code, `app.json`, or anything in
-`app.config.ts` but comments. After that, installed apps need a new build before they get updates again.
+the minor version when the native app changes: a package from Expo or React Native, or one that builds on
+them, a patch, a native setting in `package.json`, `app.json`, or anything in `app.config.ts` but
+comments. After that, installed apps need a new build before they get updates again.
 CI fails when you forget it. To check it yourself, after a commit:
 
 ```bash
