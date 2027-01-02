@@ -3,8 +3,9 @@ import { join } from "node:path";
 
 import { createClient } from "@libsql/client";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 
+import { openLibraryDatabase } from "./client.ts";
 import { lockDatabase, setUpTestDatabase } from "./testing/database.ts";
 
 const database = setUpTestDatabase();
@@ -56,6 +57,30 @@ describe("local database", () => {
     other.close();
     expect(rows.map(({ title }) => title)).toStrictEqual(["after", "in a batch"]);
     expect(await database.db.get(sql`PRAGMA secure_delete`)).toStrictEqual({ secure_delete: 1 });
+  });
+
+  it("lets a library use transactions, also after its database was busy", async () => {
+    const file = join(database.directory, "library.db");
+    const client = await openLibraryDatabase(file);
+    onTestFinished(() => client.close());
+    await client.execute("CREATE TABLE film (title TEXT)");
+    await client.execute("PRAGMA busy_timeout = 50");
+    const { release } = await lockDatabase(file);
+    await expect(client.transaction("write")).rejects.toThrow("SQLITE_BUSY");
+    await release();
+
+    const transaction = await client.transaction("write");
+    await transaction.execute("INSERT INTO film VALUES ('after')");
+    await transaction.commit();
+
+    const other = createClient({ url: `file:${file}` });
+    const { rows } = await other.execute("SELECT title FROM film");
+    other.close();
+    expect(rows.map(({ title }) => title)).toStrictEqual(["after"]);
+    expect((await client.execute("PRAGMA secure_delete")).rows).toMatchObject([
+      { secure_delete: 1 },
+    ]);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 
   it("refuses transactions, which could lose a write after the database was busy", async () => {

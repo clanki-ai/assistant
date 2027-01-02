@@ -133,6 +133,9 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - A check that protects something fails, instead of answering false. Never catch or ignore that.
 - The layer of a service must not begin work: it is built before `startRuntime()` has cleaned up after
   the previous run.
+- New background work is a job of `@clanki/engine/workflows`, which takes over from `@clanki/engine/jobs`.
+  Write its request in the same batch as the change that it follows from. Names of workflows and activities
+  are stored, so renaming one leaves the work that has started behind.
 - Never count on a vendor's SDK to stop when asked. Own the process or promise it started, and give
   each step of ending it a time limit.
 - The errors of a mail library can hold a password. Make one of your own, without it as the `cause`.

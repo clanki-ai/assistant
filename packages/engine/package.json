@@ -5,12 +5,14 @@
   "type": "module",
   "exports": {
     "./automations": "./src/automations/index.ts",
-    "./jobs": "./src/jobs/index.ts"
+    "./jobs": "./src/jobs/index.ts",
+    "./workflows": "./src/workflows/index.ts"
   },
   "dependencies": {
     "@clanki/contracts": "workspace:*",
     "@clanki/db": "workspace:*",
     "@clanki/ontology": "workspace:*",
+    "@effect/sql-libsql": "4.2.2",
     "drizzle-orm": "^0.45.2",
     "effect": "catalog:"
   },
